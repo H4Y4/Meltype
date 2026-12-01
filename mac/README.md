@@ -51,6 +51,20 @@ bash mac/update.sh
 - 同梱の Mac 用の入力のチェック
 - Meltype を入力ソースに選び直す
 
+## 設定を別の Mac に持っていく (フォーク用)
+
+設定・ユーザー辞書・定型文・`dictionaries/` を、GitHub の private リポジトリを通して別の Mac に運びます。[GitHub CLI](https://cli.github.com/) を入れて `gh auth login` でログインしておきます。
+
+```bash
+bash mac/settings-sync.sh push   # 持っていく元の Mac で。リポジトリが無ければ private で作る
+bash mac/settings-sync.sh pull   # 持ってくる先の Mac で
+```
+
+- リポジトリは既定で `<gh のログイン名>/meltype-settings` です。環境変数 `MELTYPE_SETTINGS_REPO` で、ほかの git の URL やパスにできます
+- `pull` は、運ぶものを元の Mac と同じにします (元の Mac に無いファイルは消す)。前のファイルは、データフォルダーの `before-sync/<日時>/` に残します
+- 学習データ (`conversions.json`・`languages.json`・`phrases.txt`・`azooKey/` など) は打った内容の履歴なので運びません。`state.json`・`keycount.json` は Mac ごとの状態なので運びません
+- 設定とユーザー辞書はすぐ使われます。`dictionaries/` の辞書・ローマ字の表は、Meltype を起動し直すと使われます
+
 ## 動作の確認とログ
 
 インストールせずに、ビルドしたアプリで確認できます。

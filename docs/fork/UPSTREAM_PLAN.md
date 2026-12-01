@@ -67,6 +67,7 @@ H4Y4 フォーク (`integration/mac-parity-v6`、リリース `v1.2.2-pre.1-mac-
 |---|---|
 | `3a9717a` | TSF のフォーカスに入力欄が無くなったときのログ (Windows Terminal で IME にキーが届かなかった件の調査用)。原因が分かってから、要るものだけ出す |
 | `docs/fork/UPSTREAM_PLAN.md` を足したコミット | このメモ (フォークの中だけで使う) |
+| `mac/settings-sync.sh` を足したコミット | 設定を GitHub の private リポジトリ経由で自分の Mac の間で運ぶ道具。上流は端末間の同期を持たず、外部への送信を最小限にする方針 (クラウドで語を共有する提案 #1798 は NOT_PLANNED) |
 
 ## 出す前の確認
 
