@@ -183,16 +183,50 @@ final class MeltypeConverter {
         return clauses
     }
 
-    /// 読みに対する候補の一覧 (重複なし、30 個まで)。Zenzai は使わない (辞書と統計だけの方が速く、候補の種類が多い。
+    /// 候補の一覧の上限。中身の語の候補に助詞を付けたもの (てい + で → 体で 艇で …) まで入るように多めにする
+    /// (表示は 1 ページ 9 個で、ページを送れる)。
+    private static let maxCandidates = 100
+
+    /// 読みに対する候補の一覧 (重複なし、maxCandidates 個まで)。Zenzai は使わない (辞書と統計だけの方が速く、候補の種類が多い。
     /// 最初の候補 (文の中での変換結果) は本体が clauses の結果を使う)。
+    ///
+    /// azooKey は、複数の語でできた候補 (体 + で) を、文全体と最初の文節の上位 5 個ずつしか作らない。clauses は助詞を前の文節に
+    /// くっつける (てい|で → ていで) ので、そのままでは ていで の候補は 11 個で、てい の候補 (81 個、体 は 11 位) の大半が出てこない
+    /// (体で が出なかった)。なので、後ろの助詞を外した読み (てい) の候補に助詞 (で) を付けたものを、後ろに足す。
     func candidates(for reading: String) -> [String] {
         var seen = Set<String>()
         var list: [String] = []
-        for candidate in results(for: reading, neural: false) where seen.insert(candidate.text).inserted {
+        let whole = results(for: reading, neural: false)
+        for candidate in whole where seen.insert(candidate.text).inserted {
             list.append(candidate.text)
-            if list.count >= 30 { break }
+            if list.count >= Self.maxCandidates { return list }
+        }
+        let splits = whole.map { $0.data.map { (word: $0.word, reading: MeltypeConverter.hiragana($0.ruby)) } }
+        guard let first = whole.first,
+              let particles = Self.attachedParticles(reading: reading, best: first.text, splits: splits) else { return list }
+        for candidate in results(for: String(reading.dropLast(particles.count)), neural: false) {
+            let text = candidate.text + particles
+            guard seen.insert(text).inserted else { continue }
+            list.append(text)
+            if list.count >= Self.maxCandidates { break }
         }
         return list
+    }
+
+    /// 読みの後ろに付いた助詞・助動詞 (clauses が前の文節にくっつけるのと同じ、ひらがなだけの 3 文字以内の語。続けて付いたものはまとめる)。
+    /// 区切りは、候補の語の区切り (splits、よい順) のうち、2 語以上でできた最初の候補のものを使う。1 位の候補は文節ごと 1 語のことが
+    /// ある (皮を) ので飛ばして 2 位以下 (川|を) を見るが、2 語以上の候補はそれより先を見ない (たべる の 他|ベル の先にある 他|べる から、
+    /// 送りがなの べる を外さない)。1 位の候補もその助詞で終わるときだけ (1 位が 機械 なのに、木|かい から かい を外さない)。
+    /// 中身の語が残らないとき・助詞が無いときは nil。
+    static func attachedParticles(reading: String, best: String, splits: [[(word: String, reading: String)]]) -> String? {
+        guard let words = splits.first(where: { $0.count >= 2 }) else { return nil }
+        var particles = ""
+        for word in words.dropFirst().reversed() {
+            guard word.word == word.reading, word.word.count <= 3 else { break }
+            particles = word.reading + particles
+        }
+        guard !particles.isEmpty, particles.count < reading.count, reading.hasSuffix(particles), best.hasSuffix(particles) else { return nil }
+        return particles
     }
 }
 
