@@ -61,9 +61,9 @@ bash mac/settings-sync.sh pull   # 持ってくる先の Mac で
 ```
 
 - リポジトリは既定で `<gh のログイン名>/meltype-settings` です。環境変数 `MELTYPE_SETTINGS_REPO` で、ほかの git の URL やパスにできます
-- `pull` は、運ぶものを元の Mac と同じにします (元の Mac に無いファイルは消す)。前のファイルは、データフォルダーの `before-sync/<日時>/` に残します
+- `pull` は、運ぶものを元の Mac と同じにします (元の Mac に無いファイルは消す)。前のファイルは、データフォルダーの `before-sync/` の中の、日時で始まる名前のフォルダーに残します
 - 学習データ (`conversions.json`・`languages.json`・`phrases.txt`・`azooKey/` など) は打った内容の履歴なので運びません。`state.json`・`keycount.json` は Mac ごとの状態なので運びません
-- 設定とユーザー辞書はすぐ使われます。`dictionaries/` の辞書・ローマ字の表は、Meltype を起動し直すと使われます
+- 設定・ユーザー辞書・`dictionaries/` の `.plist` (macOS の「ユーザ辞書」) はすぐ使われます。`dictionaries/` のほかの辞書・ローマ字の表は、Meltype を起動し直すと使われます (変わったときは `pull` が案内します)
 
 ## 動作の確認とログ
 

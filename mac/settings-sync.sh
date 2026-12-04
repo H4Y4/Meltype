@@ -103,8 +103,9 @@ has_any "$work/repo" || { echo "リポジトリに設定がありません: $rep
 mkdir -p "$DATA"
 backup=""
 if has_any "$DATA"; then
-    backup="$DATA/before-sync/$(date +%Y%m%d-%H%M%S)"
-    mkdir -p "$backup"
+    # 同じ秒に 2 回 pull しても前の控えを上書きしないように、名前の後ろを毎回変える
+    mkdir -p "$DATA/before-sync"
+    backup="$(mktemp -d "$DATA/before-sync/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
     for file in "${FILES[@]}"; do
         [[ -f "$DATA/$file" ]] && cp -p "$DATA/$file" "$backup/$file"
     done
@@ -125,7 +126,14 @@ echo "この Mac の設定・辞書・定型文を、リポジトリの内容に
 if ! osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("MeltypeSettingsChanged", null, null, true)' >/dev/null; then
     echo "動いている Meltype に知らせられませんでした。設定は 1 秒ほどで読み直されます。ユーザー辞書は、新しく開いた入力欄から使われます。" >&2
 fi
-# dictionaries/ の辞書・ローマ字の表は、Meltype を起動したときにだけ読む (src/Meltype.Core/Composition/MeltypeSession.cs)
-if [[ -d "$DATA/$DIRECTORY" || -n "$backup" && -d "$backup/$DIRECTORY" ]]; then
+# dictionaries/ の .plist (macOS の「ユーザ辞書」) は入力欄を作るたびに読むので、今の通知で使われる。
+# ほかの辞書・ローマ字の表は Meltype を起動したときにだけ読む (src/Meltype.Core/Composition/MeltypeSession.cs) ので、
+# それが変わったときだけ起動し直すよう案内する
+mkdir "$work/none"
+old="$work/none"
+new="$work/none"
+[[ -n "$backup" && -d "$backup/$DIRECTORY" ]] && old="$backup/$DIRECTORY"
+[[ -d "$DATA/$DIRECTORY" ]] && new="$DATA/$DIRECTORY"
+if ! diff -rq -x '*.plist' "$old" "$new" >/dev/null; then
     echo "dictionaries の辞書は、Meltype を起動し直すと使われます (入力メニューで ABC を選んでから pkill -x Meltype。次にキーを打つと macOS が起動し直します)。"
 fi
