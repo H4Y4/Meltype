@@ -60,6 +60,7 @@ H4Y4 フォーク (`integration/mac-parity-v6`、リリース `v1.2.2-pre.1-mac-
 | 23 | ⬜ | Mac: azooKey のニューラル変換 (Zenzai) で漢字変換 | `98d3fab` `9478ee2` `0acd8ff` `a5bb372` `89d5d19` `cb3e22b` `e7d7988` `c6283f4` `42e0d15` | なし | 依存が増える (AzooKeyKanaKanjiConverter、swift-collections 1.6.0 に固定)。モデル zenz-v3.2-small (Apache-2.0、約 74MB) をビルド時に Hugging Face から取って同梱。配布物の大きさ・ライセンス表記・CI の時間を先に相談する |
 | 24 | ⬜ | z + h/j/k/l で矢印 (← ↓ ↑ →) | `fb4d410` `f3906f9` | なし | 英字の入力と取り合うことがある。既定で ON にしてよいかを相談する |
 | 25 | ⬜ | 入力中かを `Local\Meltype.Composing` で公開 (AutoHotkey などと両立) | (`a108994` の一部) | #10 | 公開の仕組みとして上流が持ちたいかを相談する。要らなければ #10 から外す |
+| 27 | ⬜ | 候補の意味を、JMdict のよく使う語の印の無い語にも出す (整形・成形 など) | `tools/make-meanings.mjs` と `dictionaries/meanings.txt` を変えたコミット | なし | 意味の表は 1.6 万語 → 6.5 万語、1.6MB → 5.6MB、本体のメモリ +3.9MB (Windows 版も)。今の語の行と引き方は変えない。大きさを先に相談する |
 
 ### 出さない (フォーク用)
 

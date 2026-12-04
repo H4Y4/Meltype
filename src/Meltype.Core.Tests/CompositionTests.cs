@@ -4037,6 +4037,22 @@ internal static class CompositionTests
     }
 
     [Test]
+    public static void CandidateMeaning_WordsWithoutCommonMark()
+    {
+        // JMdict のよく使う語の印 (ichi1・news1 など) が無い語にも意味を出す (整形・成形 は news2 で、変換の上の方に出ても意味が出なかった)
+        var meanings = MeaningDictionary.Load();
+        Assert.Equal("整形", meanings.LookupEntry("整形", "せいけい")?.Word, "整形");
+        Assert.True(meanings.Lookup("整形して", "せいけいして")?.Contains("整える") == true, "整形して → 整形");
+        Assert.Equal("成形", meanings.LookupEntry("成形を", "せいけいを")?.Word, "成形を → 成形");
+        Assert.True(meanings.Lookup("カテゴリー", null) is not null, "カタカナの語");
+        Assert.Equal("気さく", meanings.LookupEntry("気さく", "きさく")?.Word, "気さく を 気 + さく で引かない");
+        // 足した語が、よく使う語の活用した形を横取りしない (弾ける・眠け は表に入れない)
+        Assert.Equal("弾く", meanings.LookupEntry("弾ければ", "ひければ")?.Word, "弾ければ → 弾く");
+        Assert.Equal("眠い", meanings.LookupEntry("眠ければ", "ねむければ")?.Word, "眠ければ → 眠い");
+        Assert.Equal("持つ", meanings.LookupEntry("持って", "もって")?.Word, "持って → 持つ");
+    }
+
+    [Test]
     public static void CandidateMeaning_Headword()
     {
         // 辞書の見出し (Mac 版のパネルの はし【橋】): 見出し語と、文節の読みから後ろのかなを外した読み
