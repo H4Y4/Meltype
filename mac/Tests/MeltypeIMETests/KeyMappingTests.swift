@@ -13,6 +13,15 @@ final class KeyMappingTests: XCTestCase {
                          isARepeat: false, keyCode: UInt16(keyCode))!
     }
 
+    func testControlShiftSwitchesModeLikeTheSystemJapaneseInput() {
+        XCTAssertEqual(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_J), flags: [.control, .shift]), true)
+        XCTAssertEqual(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_Semicolon), flags: [.control, .shift]), false)
+        XCTAssertEqual(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_Quote), flags: [.control, .shift, .capsLock]), false)
+        XCTAssertNil(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_J), flags: [.control]))
+        XCTAssertNil(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_J), flags: [.control, .shift, .command]))
+        XCTAssertNil(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_K), flags: [.control, .shift]))
+    }
+
     func testNavigationKeysPassNoTextToCore() {
         let cases: [(Int, Int, Int32)] = [
             (kVK_PageUp, NSPageUpFunctionKey, 0x21), (kVK_PageDown, NSPageDownFunctionKey, 0x22),

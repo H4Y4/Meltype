@@ -186,6 +186,11 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event, event.type == .keyDown || event.type == .flagsChanged && Int(event.keyCode) == kVK_CapsLock,
               let client = sender as? IMKTextInput else { return false }
+        if event.type == .keyDown, let japanese = KeyMapping.controlShiftMode(keyCode: event.keyCode, flags: event.modifierFlags) {
+            // 英数にするときは、本体が未確定の内容を確定してから切り替える
+            send(japanese ? "JapaneseModeSelected" : "AlphanumericModeSelected", client: client)
+            return true
+        }
         return send("KeyPressed", client: client, keyEvent: event)?.result.consumed ?? false
     }
 

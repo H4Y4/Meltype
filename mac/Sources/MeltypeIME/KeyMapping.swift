@@ -9,6 +9,18 @@ import Carbon.HIToolbox
 enum KeyMapping {
     /// 操作キーの characters は操作を表す特殊コードであり、入力文字ではない。
     /// Ctrl を押したキーの characters は制御文字 (Ctrl+H は 0x08) なので、キーの文字 (h) を渡す (fcitx5・IBus の keysym と同じ)。
+    /// fork: 「英数」「かな」キーが無い US 配列などのために、macOS 標準の日本語入力と同じ Control+Shift+J で日本語 (true)、
+    /// Control+Shift+; ・ ' で英数 (false) にする。Command・Option が一緒のときと、ほかのキーは nil。
+    /// 文字は Shift で変わる (US の Shift+; は :) ので、物理キーの位置 (keyCode) で見る。JIS の「;」「:」キーは ANSI の ; ・ ' と同じ位置。
+    static func controlShiftMode(keyCode: UInt16, flags: NSEvent.ModifierFlags) -> Bool? {
+        guard flags.contains([.control, .shift]), flags.intersection([.command, .option]).isEmpty else { return nil }
+        switch Int(keyCode) {
+        case kVK_ANSI_J: return true
+        case kVK_ANSI_Semicolon, kVK_ANSI_Quote: return false
+        default: return nil
+        }
+    }
+
     static func text(for event: NSEvent) -> String {
         if operationVirtualKey(for: event.keyCode) != nil { return "" }
         if event.modifierFlags.contains(.control) { return event.charactersIgnoringModifiers ?? "" }
