@@ -245,7 +245,8 @@ internal static partial class CompositionText
     {
         if (ByKeys.TryGetValue(state.Keys, out var cached) && cached.Key == key && CompositionText.SameInput(cached.Template, state)) return cached;
         TextReading replayed;
-        if (Befores.TryGetValue(state, out var before) && ByKeys.TryGetValue(before.Keys, out var previous) && previous.Key == key && CompositionText.SameInput(previous.Template, state))
+        // fork: z + h/j/k/l を含む英字の並びを打っている間は、後ろの英字で矢印かが変わるので全体から読み直す (IsEnglishAroundArrow)
+        if (!HasArrowInLetters(state.TypedRaw) && Befores.TryGetValue(state, out var before) && ByKeys.TryGetValue(before.Keys, out var previous) && previous.Key == key && CompositionText.SameInput(previous.Template, state))
         {
             replayed = previous.Replayed.Clone(state);
             state.Keys[^1].ReadInto(replayed, env);
@@ -395,7 +396,7 @@ internal static partial class CompositionText
         state.Pending.Insert(0, pulled.ToString());
         // zh / zj / zk / zl → ← ↓ ↑ →。z が 1 文字のときだけ (puzzle の zz の次の l は英単語)。
         // 大文字の Z は英字 (Zjiku → Z軸。#2704)。
-        if (state.Pending.Length == 1 && state.Pending[0] == 'z' && env.Settings.ZSymbols && ZSymbol(c) is { } arrow)
+        if (state.Pending.Length == 1 && state.Pending[0] == 'z' && env.Settings.ZSymbols && ZSymbol(c) is { } arrow && !IsEnglishAroundArrow(state, env))
         {
             var raw = state.Pending[0].ToString() + c;
             state.Pending.Clear();
@@ -406,6 +407,35 @@ internal static partial class CompositionText
         state.Pending.Append(c);
         CompositionText.SplitUnitAfterNumber(state, env, final: false);
         CompositionText.Normalize(state, env, final: false);
+    }
+
+    /// <summary>
+    /// fork: 今読んでいる z + h/j/k/l を含む英字の並び (打った全体のうち、後ろに続く英字も含む) が英単語なら true (zlib・zhang の矢印で →ib になっていた)。
+    /// 読みは前の読みに最後のキーを足して作るので、後ろの英字で決まるものは <see cref="KeysReadingOf"/> が全体から読み直す (<see cref="HasArrowInLetters"/>)。
+    /// </summary>
+    private static bool IsEnglishAroundArrow(TextReading state, TextEnv env)
+    {
+        if (state.KanaInput) return false;
+        var typed = state.State.TypedRaw;
+        // 今の z の位置 (読んだ単位と打ちかけの打った文字の長さ)。打った全体とずれるときは判定しない
+        var z = state.Units.Sum(u => u.Raw.Length) + state.Pending.Length - 1;
+        if (z < 0 || z + 1 >= typed.Length || typed[z] != 'z') return false;
+        var start = z;
+        while (start > 0 && char.IsAsciiLetter(typed[start - 1])) start--;
+        var end = z + 2;
+        while (end < typed.Length && char.IsAsciiLetter(typed[end])) end++;
+        var lower = typed[start..end].ToLowerInvariant();
+        return env.Detector.Words.IsEnglishAroundArrow(LearnedLanguages(env), lower, lower[..(z - start)], lower[(z - start + 2)..], growing: end == typed.Length);
+    }
+
+    /// <summary>fork: 打った全体の最後の英字の並びに z + h/j/k/l がある (矢印にするかが後ろの英字で変わる)。</summary>
+    private static bool HasArrowInLetters(string typed)
+    {
+        var start = typed.Length;
+        while (start > 0 && char.IsAsciiLetter(typed[start - 1])) start--;
+        for (var i = start; i + 1 < typed.Length; i++)
+            if (typed[i] == 'z' && typed[i + 1] is 'h' or 'j' or 'k' or 'l' or 'H' or 'J' or 'K' or 'L') return true;
+        return false;
     }
 
     private static void ReadSymbolOrDigit(TextReading state, TextEnv env, char c)

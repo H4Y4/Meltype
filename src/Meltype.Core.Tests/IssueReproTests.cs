@@ -1575,6 +1575,15 @@ public static class IssueReproTests
             ("z/", "・"), ("zu", "ず"), ("puzzle", "puzzle"));
     }
     [Fact]
+    public static void Fork_ZArrowNotInEnglishWords()
+    {
+        // fork: z + h/j/k/l を含む英字の語 (zlib・zhang・brezhnev) が、打った瞬間に矢印になって →ib のように崩れていた。
+        // 矢印の後ろがローマ字として読めない英字の語は英字のまま。矢印で終わる・後ろがローマ字として読める・前後が英単語 (true→false・zk|sync) なら今までどおり矢印
+        AssertCommitted(
+            ("zlib", "zlib"), ("zhang", "zhang"), ("brezhnev", "brezhnev"),
+            ("zl", "→"), ("zlkyou", "→きょう"), ("kinzl", "きん→"));
+    }
+    [Fact]
     public static void Issue2013_ZArrowAfterKanaIsNotTypo()
     {
         // Issue #2013: かなの後ろの zl (→) を、確定のときに前のローマ字と合わせて打ち間違い (hogezo) として ぞ に直さない。

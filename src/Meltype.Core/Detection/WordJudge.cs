@@ -144,6 +144,28 @@ internal sealed class WordJudge
         lower.Length >= 2 && (learning.Get(lower) ?? (_english.Words.ContainsWord(lower) || ProperNouns.Contains(lower)));
 
     /// <summary>
+    /// fork: z + h/j/k/l を含む英字の並びを、矢印にせず英字のままにするか。同梱の英単語の辞書・固有名詞にある語・ユーザーが英字に直して覚えた語 (zlib)、
+    /// まだ打っている (growing) ならそれらの打ちかけ (bamboozl)。4 文字より短い並び (zl・zhe) は矢印のまま。
+    /// </summary>
+    /// <param name="before">並びのうち z より前 (kyou|zlashita の kyou)。</param>
+    /// <param name="after">並びのうち矢印より後ろ (zl|ib の ib)。</param>
+    public bool IsEnglishAroundArrow(LanguageLearning learning, string lower, string before, string after, bool growing)
+    {
+        if (lower.Length < 4 || !lower.All(char.IsAsciiLetterLower)) return false;
+        if (learning.Get(lower) is { } learned) return learned;
+        if (IsListedEnglishWord(learning, lower) || growing && (_english.IsPrefix(lower) || ProperNouns.HasPrefix(lower))) return true;
+        // 辞書にない語 (zlib・zhang・brezhnev・zksync): 矢印の後ろがローマ字として読めなければ英字。
+        // 矢印で終わる (kinzl)・前が英字 1 文字 (AzlB)・後ろがローマ字として読める (kyouzlashita・zlkyou) なら矢印を打ったとみなす
+        if (after.Length == 0 || before.Length == 1) return false;
+        // 矢印の前後が英単語 (true|zl|false・zl|hello) なら、英単語の間に矢印を打った
+        if (IsKnownEnglishWord(learning, after) || before.Length > 0 && IsKnownEnglishWord(learning, before)) return false;
+        // 打ちかけの子音 (zl|ib の b・zh|ang の g) が残るなら読めないとみなす (Enter は打った文字に入らないので、確定のときも打っている途中と区別できない)。
+        // 矢印のまま打ち続ける kyouzla|s は、打っている間だけ英字に見える
+        var reading = Romaji.Analyze(after);
+        return !(reading.IsValid && reading.Partial is "" or "n");
+    }
+
+    /// <summary>
     /// 知っている英単語か (同梱の辞書・固有名詞・ユーザーが英字に直して覚えた語・4 文字以上ならよく使う英単語の一覧)。
     /// python + no の n のように、英単語の最後の n と次の音がくっつくのを防ぐのに使う。
     /// </summary>
