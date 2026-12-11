@@ -139,7 +139,10 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
             noteBefore(unreadable: true) { "selectedRange が NSNotFound" }
             return field
         }
-        if anchor.length > 0, !hasMarkedText, let selection = client.attributedSubstring(from: anchor)?.string { field["selection"] = selection }
+        // fork: 書式付きの選択 (リンク・一部だけ太字など) は送らない。再変換すると、取り消したときにプレーンテキストで入れ直されて書式が消える
+        if anchor.length > 0, !hasMarkedText, let selected = client.attributedSubstring(from: anchor), !KeyMapping.hasRichFormatting(selected) {
+            field["selection"] = selected.string
+        }
         let start = max(0, anchor.location - Self.beforeLength)
         let requested = NSRange(location: start, length: anchor.location - start)
         // 文書先頭には直前の文字がない。長さ 0 の範囲に nil を返す入力欄でも、先頭は空文字と分かる。
@@ -186,9 +189,16 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event, event.type == .keyDown || event.type == .flagsChanged && Int(event.keyCode) == kVK_CapsLock,
               let client = sender as? IMKTextInput else { return false }
-        if event.type == .keyDown, let japanese = KeyMapping.controlShiftMode(keyCode: event.keyCode, flags: event.modifierFlags) {
+        if event.type == .keyDown, let shortcut = KeyMapping.controlShiftShortcut(keyCode: event.keyCode, flags: event.modifierFlags) {
+            switch shortcut {
+            case .japanese: send("JapaneseModeSelected", client: client)
             // 英数にするときは、本体が未確定の内容を確定してから切り替える
-            send(japanese ? "JapaneseModeSelected" : "AlphanumericModeSelected", client: client)
+            case .direct: send("AlphanumericModeSelected", client: client)
+            // Mac には変換キーが無いので、変換キー (0x1C) として送る。本体は選択中の文字があれば再変換を始める。無ければアプリに通す
+            case .reconvert:
+                return send("KeyPressed", client: client, ["key": ["vk": 0x1C, "shift": false, "ctrl": false, "alt": false,
+                                                                    "command": false, "capsLock": false, "repeat": event.isARepeat]])?.result.consumed ?? false
+            }
             return true
         }
         return send("KeyPressed", client: client, keyEvent: event)?.result.consumed ?? false

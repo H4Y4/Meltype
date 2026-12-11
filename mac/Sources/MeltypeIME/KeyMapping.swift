@@ -9,16 +9,44 @@ import Carbon.HIToolbox
 enum KeyMapping {
     /// 操作キーの characters は操作を表す特殊コードであり、入力文字ではない。
     /// Ctrl を押したキーの characters は制御文字 (Ctrl+H は 0x08) なので、キーの文字 (h) を渡す (fcitx5・IBus の keysym と同じ)。
-    /// fork: 「英数」「かな」キーが無い US 配列などのために、macOS 標準の日本語入力と同じ Control+Shift+J で日本語 (true)、
-    /// Control+Shift+; ・ ' で英数 (false) にする。Command・Option が一緒のときと、ほかのキーは nil。
+    /// fork: Control+Shift のキーの働き。
+    enum ControlShiftShortcut: Equatable {
+        /// Control+Shift+J: 日本語 (「英数」「かな」キーが無い US 配列などのため。macOS 標準の日本語入力と同じ)
+        case japanese
+        /// Control+Shift+; ・ ': 英数
+        case direct
+        /// Control+Shift+R: 選んだ文字を再変換する (変換キーとして本体に送る)
+        case reconvert
+    }
+
+    /// Control+Shift のキーの働き。Command・Option が一緒のときと、ほかのキーは nil。
     /// 文字は Shift で変わる (US の Shift+; は :) ので、物理キーの位置 (keyCode) で見る。JIS の「;」「:」キーは ANSI の ; ・ ' と同じ位置。
-    static func controlShiftMode(keyCode: UInt16, flags: NSEvent.ModifierFlags) -> Bool? {
+    static func controlShiftShortcut(keyCode: UInt16, flags: NSEvent.ModifierFlags) -> ControlShiftShortcut? {
         guard flags.contains([.control, .shift]), flags.intersection([.command, .option]).isEmpty else { return nil }
         switch Int(keyCode) {
-        case kVK_ANSI_J: return true
-        case kVK_ANSI_Semicolon, kVK_ANSI_Quote: return false
+        case kVK_ANSI_J: return .japanese
+        case kVK_ANSI_Semicolon, kVK_ANSI_Quote: return .direct
+        case kVK_ANSI_R: return .reconvert
         default: return nil
         }
+    }
+
+    /// fork: 再変換すると、取り消したり元の文字のまま確定したりしたときに、変換中の文字がプレーンテキストで入れ直されて書式が失われる選択か。
+    /// リンク・添付があるか、範囲によって属性が違う (一部だけ太字など) なら true。属性が全体で一様なら false。
+    static func hasRichFormatting(_ text: NSAttributedString) -> Bool {
+        guard text.length > 0 else { return false }
+        let whole = NSRange(location: 0, length: text.length)
+        var rich = false
+        text.enumerateAttributes(in: whole, options: []) { attributes, _, stop in
+            if attributes[.link] != nil || attributes[.attachment] != nil {
+                rich = true
+                stop.pointee = true
+            }
+        }
+        if rich { return true }
+        var range = NSRange(location: 0, length: 0)
+        _ = text.attributes(at: 0, longestEffectiveRange: &range, in: whole)
+        return range.length != text.length
     }
 
     static func text(for event: NSEvent) -> String {

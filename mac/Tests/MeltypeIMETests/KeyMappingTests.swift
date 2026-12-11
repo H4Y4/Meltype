@@ -13,13 +13,23 @@ final class KeyMappingTests: XCTestCase {
                          isARepeat: false, keyCode: UInt16(keyCode))!
     }
 
-    func testControlShiftSwitchesModeLikeTheSystemJapaneseInput() {
-        XCTAssertEqual(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_J), flags: [.control, .shift]), true)
-        XCTAssertEqual(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_Semicolon), flags: [.control, .shift]), false)
-        XCTAssertEqual(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_Quote), flags: [.control, .shift, .capsLock]), false)
-        XCTAssertNil(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_J), flags: [.control]))
-        XCTAssertNil(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_J), flags: [.control, .shift, .command]))
-        XCTAssertNil(KeyMapping.controlShiftMode(keyCode: UInt16(kVK_ANSI_K), flags: [.control, .shift]))
+    func testControlShiftShortcuts() {
+        XCTAssertEqual(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_J), flags: [.control, .shift]), .japanese)
+        XCTAssertEqual(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_Semicolon), flags: [.control, .shift]), .direct)
+        XCTAssertEqual(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_Quote), flags: [.control, .shift, .capsLock]), .direct)
+        XCTAssertEqual(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_R), flags: [.control, .shift]), .reconvert)
+        XCTAssertNil(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_J), flags: [.control]))
+        XCTAssertNil(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_J), flags: [.control, .shift, .command]))
+        XCTAssertNil(KeyMapping.controlShiftShortcut(keyCode: UInt16(kVK_ANSI_K), flags: [.control, .shift]))
+    }
+
+    func testRichFormattingIsNotReconverted() {
+        XCTAssertFalse(KeyMapping.hasRichFormatting(NSAttributedString(string: "東京")))
+        XCTAssertFalse(KeyMapping.hasRichFormatting(NSAttributedString(string: "東京", attributes: [.font: NSFont.boldSystemFont(ofSize: 12)])))
+        let partly = NSMutableAttributedString(string: "東京都")
+        partly.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: 12), range: NSRange(location: 0, length: 1))
+        XCTAssertTrue(KeyMapping.hasRichFormatting(partly))
+        XCTAssertTrue(KeyMapping.hasRichFormatting(NSAttributedString(string: "東京", attributes: [.link: URL(string: "https://example.com")!])))
     }
 
     func testNavigationKeysPassNoTextToCore() {
