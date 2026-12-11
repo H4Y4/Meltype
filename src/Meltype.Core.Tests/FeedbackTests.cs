@@ -513,6 +513,29 @@ public static class LanguageLearningTests
     }
 
     [Fact]
+    public static void Fork_LearnedEnglishWord_DoesNotSplitJapaneseWords()
+    {
+        // fork: 覚えた英単語が日本語の語を割っていた (決めた が きmeta、うまいことあつかえる が うまいこ|toa|つかえる、これあえる が korea|える)
+        var memory = new LanguageMemory(null);
+        foreach (var word in (string[])["meta", "todo", "toa"]) memory.Remember(word, english: true, explicitChoice: true);
+        var failures = new List<string>();
+        foreach (var (typed, expected) in new[]
+        {
+            ("kimeta\n", "きめた"), ("kimetakoto\n", "きめたこと"), ("todokeru\n", "とどける"),
+            // きょうはmeta は外す: 本家は日本語のすぐ後ろでは覚えた短い英単語を使わない (ShortLearnedWord_DoesNotSplitJapanese) ので きょうはめた
+            ("meta\n", "meta"), ("koretodo\n", "これtodo"), ("todowokaku\n", "todoをかく"),
+            ("umaikotoatukaeru\n", "うまいことあつかえる"), ("umaikotoatsukaeru\n", "うまいことあつかえる"),
+            ("koreaeru\n", "これあえる"), ("sorehaatukaeruyo\n", "それはあつかえるよ"), ("toa\n", "toa"),
+        })
+        {
+            var k = new TypingHarness.Keyboard(languages: memory);
+            k.Type(typed);
+            if (k.Host.Document != expected) failures.Add($"{typed.TrimEnd()}: {k.Host.Document} (期待 {expected})");
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    [Fact]
     public static void ShortLearnedWord_DoesNotSplitJapanese()
     {
         // 一度 go を英字で確定したら、日本語 (nihongo) が にほんgo になっていた。

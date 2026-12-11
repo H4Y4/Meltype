@@ -1,0 +1,38 @@
+# fork: l で終わる略語の後ろの か・け を小書きの文字や英字にしない (ctrl + けいとう が ctrlk栄東 になっていた)
+ctrlkeitou	ctrlけいとう
+ctrlkara	ctrlから
+ctrlkakunin	ctrlかくにん
+altkeitou	altけいとう
+esckeitou	escけいとう
+sqlkara	sqlから
+sqlkakunin	sqlかくにん
+urlkara	urlから
+urlkeitou	urlけいとう
+htmlkara	htmlから
+xmlkeisiki	xmlけいしき
+mailkara	mailから
+modelkeisiki	modelけいしき
+kyouhasqlkarayaru	きょうはsqlからやる
+# fork: 短い英語のすぐ後ろの日本語の語を、丸ごと英字にしない
+gitkakunin	gitかくにん
+csskeitou	cssけいとう
+npmkanri	npmかんり
+llmkatuyou	llmかつよう
+mackeitou	macけいとう
+procrasticle	procrasticle
+# fork: 英単語に挟まれた日本語の語の途中の to を、助詞の「と」にしない
+githubnitourokusitapassword	GitHubにとうろくしたpassword
+pythondetoukeiwoplotsuru	pythonでとうけいをplotする
+slacknitoukousitalink	slackにとうこうしたlink
+ctrlkeitounoshortcut	ctrlけいとうのshortcut
+abctodef	abcとdef
+gittogithub	gitとGitHub
+# fork: 打ち終わった時点で残る子音を英語の根拠にする (kyouhahub が きょうはふb になっていた)
+kyouhahub	きょうはhub
+githubnohub	GitHubのhub
+sorehabug	それはbug
+korehahubdesu	これはhubです
+hub	hub
+kyouhanihon	きょうはにほん
+kyouhasushi	きょうはすし
+yoroshikuonegaishimasub	よろしくおねがいしますb

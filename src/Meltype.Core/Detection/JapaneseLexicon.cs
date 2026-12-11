@@ -204,30 +204,39 @@ internal sealed class JapaneseLexicon
                 if (word.EndsWith("する", StringComparison.Ordinal)) foreach (var form in (string[])["し", "さ", "せ", "すれ", "しろ"]) forms.Add(word[..^2] + form);
                 break;
             default:
-                if (!kind.StartsWith("v5", StringComparison.Ordinal) || !Rows.TryGetValue(word[^1], out var row)) break;
-                foreach (var kana in row) forms.Add(stem + kana);
-                // 音便 (かい-た、およい-だ、かっ-た、よん-だ、いっ-た)
-                var onbin = kind switch
-                {
-                    "v5k" => "い",
-                    "v5g" => "い",
-                    "v5k-s" or "v5t" or "v5r" or "v5u" or "v5aru" or "v5r-i" or "v5u-s" => "っ",
-                    "v5b" or "v5m" or "v5n" => "ん",
-                    _ => null,
-                };
-                if (onbin is not null)
-                {
-                    forms.Add(stem + onbin);
-                    // 音便の て・た 形と て形 + る (まって・よんで・まってる) も 1 語にする: まっ|て に分けると、英単語 (matte) 1 語と同じ重みにしかならない
-                    var voiced = kind is "v5g" or "v5b" or "v5m" or "v5n";
-                    forms.Add(stem + onbin + (voiced ? "で" : "て"));
-                    forms.Add(stem + onbin + (voiced ? "だ" : "た"));
-                    forms.Add(stem + onbin + (voiced ? "でる" : "てる"));
-                }
-                // ござる・いらっしゃる・なさる は ます の前が い (ございます)
-                if (kind == "v5aru") forms.Add(stem + "い");
+                if (kind.StartsWith("v5", StringComparison.Ordinal) && Rows.TryGetValue(word[^1], out var row)) AddGodanConjugations(stem, kind, row, forms);
                 break;
         }
+    }
+
+    /// <summary>五段動詞の、付属語が続く形 (かか・かき・かけ・かこ、音便、可能形)。</summary>
+    private static void AddGodanConjugations(string stem, string kind, string row, List<string> forms)
+    {
+        foreach (var kana in row) forms.Add(stem + kana);
+        // 音便 (かい-た、およい-だ、かっ-た、よん-だ、いっ-た)
+        var onbin = kind switch
+        {
+            "v5k" => "い",
+            "v5g" => "い",
+            "v5k-s" or "v5t" or "v5r" or "v5u" or "v5aru" or "v5r-i" or "v5u-s" => "っ",
+            "v5b" or "v5m" or "v5n" => "ん",
+            _ => null,
+        };
+        if (onbin is not null)
+        {
+            forms.Add(stem + onbin);
+            // 音便の て・た 形と て形 + る (まって・よんで・まってる) も 1 語にする: まっ|て に分けると、英単語 (matte) 1 語と同じ重みにしかならない
+            var voiced = kind is "v5g" or "v5b" or "v5m" or "v5n";
+            forms.Add(stem + onbin + (voiced ? "で" : "て"));
+            forms.Add(stem + onbin + (voiced ? "だ" : "た"));
+            forms.Add(stem + onbin + (voiced ? "でる" : "てる"));
+        }
+        // fork: 可能形 (扱える・書ける・読める)。え段 + ない・ます・た は付属語が続く形 (あつかえ + ない) で読めるが、
+        // え段 + る は る が付属語でないので 1 語にならず、日本語の道が弱くなって英語に負けていた
+        // (うまいことあつかえる が うまいこ|toa|つかえる、これあえる が korea|える)。ござる型・ある は可能形を持たない
+        if (kind is not ("v5aru" or "v5r-i")) forms.Add(stem + row[2] + "る");
+        // ござる・いらっしゃる・なさる は ます の前が い (ございます)
+        if (kind == "v5aru") forms.Add(stem + "い");
     }
 
     // 五段の語尾 → あ段・い段・え段・お段
