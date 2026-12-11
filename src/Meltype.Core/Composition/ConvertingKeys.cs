@@ -53,6 +53,9 @@ internal static class ConvertingKeys
         {
             // Shift+Space: 前の候補へ (Microsoft IME と同じ。Mac でも Shift を押したまま Space で戻れるように: issue #140)
             VirtualKeys.Space when shift => CandidateChoice.NextCandidate(input, conversion, env, -1),
+            // fork: Mac は Shift+↓ ↑ をページ送りにする (macOS 標準の日本語入力と同じ)。ほかの OS は ↓ ↑ と同じく 1 つずつ
+            VirtualKeys.Down when shift && OperatingSystem.IsMacOS() => CandidateChoice.NextCandidatePage(input, conversion, env, +1),
+            VirtualKeys.Up when shift && OperatingSystem.IsMacOS() => CandidateChoice.NextCandidatePage(input, conversion, env, -1),
             VirtualKeys.Convert or VirtualKeys.Space or VirtualKeys.Down => CandidateChoice.NextCandidate(input, conversion, env, +1),
             VirtualKeys.Up => CandidateChoice.NextCandidate(input, conversion, env, -1),
             // 候補の一覧のページ送り (Microsoft IME と同じ。アプリに通すと確定してしまっていた: issue #1016)

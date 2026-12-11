@@ -1211,6 +1211,21 @@ public static class IssueReproTests
         Assert.Equal(k.Host.View!.Candidates[(k.Host.View.Candidates.Count - 1) / 9 * 9], k.Host.View.Clauses![0], "最後のページ");
         Assert.Equal("", k.Host.Document, "まだ確定しない");
     }
+    [Fact]
+    public static void Fork_ShiftArrowsTurnCandidatePagesOnMac()
+    {
+        // fork: Mac は Shift+↓ ↑ でも候補のページを送る (macOS 標準の日本語入力と同じ)。ほかの OS は 1 つずつ
+        var many = Enumerable.Range(1, 20).Select(i => "候補" + i).ToArray();
+        var k = new Keyboard(moreCandidates: reading => reading == "かわ" ? many : []);
+        k.Type("kawa ");
+        var first = k.Host.View!.Clauses![0];
+        ShiftArrow(k, VirtualKeys.Down);
+        Assert.True(k.Host.View is { Converting: true }, "確定しない");
+        if (OperatingSystem.IsMacOS()) Assert.Equal(k.Host.View!.Candidates[9], k.Host.View.Clauses![0]);
+        else Assert.NotEqual(k.Host.View!.Candidates[9], k.Host.View.Clauses![0]);
+        ShiftArrow(k, VirtualKeys.Up);
+        Assert.Equal(first, k.Host.View!.Clauses![0]);
+    }
     /// <summary>しけんし を 試験し、しけんしたい を 試験したい にする変換エンジン (issue #1276)。</summary>
     private sealed class ShikenshiConverter : TestConverter
     {
