@@ -1912,6 +1912,28 @@ public static class ImeContractTests
     }
 
     [Fact]
+    public static void MacControlKeys_ForkAdditions()
+    {
+        // fork: macOS 風の割り当てに Ctrl+M (確定)・Ctrl+; ' (ローマ字) を足し、英字だけの入力中は Ctrl+N などを矢印にしない
+        var front = new Front();
+        front.Settings.ControlKeys = ControlKeyLayout.Mac;
+        front.Type("toukyou");
+        Assert.Equal("toukyou", View(front.Key(0xBB, ';', ctrl: true)).GetProperty("text").GetString());
+        var commit = Commits(front.Key('M', 'm', ctrl: true));
+        Assert.True(commit.GetArrayLength() == 1 && commit[0].GetProperty("text").GetString() == "toukyou", "Ctrl+M で確定し、改行をアプリに送らない\n" + front.Trace);
+        var quote = new Front();
+        quote.Settings.ControlKeys = ControlKeyLayout.Mac;
+        quote.Type("toukyou");
+        Assert.Equal("toukyou", View(quote.Key(0xDE, '\'', ctrl: true)).GetProperty("text").GetString());
+
+        var english = new Front();
+        english.Settings.ControlKeys = ControlKeyLayout.Mac;
+        english.Type("github");
+        var passed = english.Key('N', 'n', ctrl: true);
+        Assert.True(Commits(passed).GetArrayLength() == 1 && !Consumed(passed), "英字だけなら確定して Ctrl+N をアプリに通す\n" + english.Trace);
+    }
+
+    [Fact]
     public static void FrontFacts_DecideWhetherCoreTakesTheField()
     {
         foreach (var trait in new[] { "Unreachable", "NonText" })

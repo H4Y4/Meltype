@@ -13,9 +13,19 @@ internal static class ControlShortcuts
     /// 変換ボックスに入力中の Ctrl + キー。割り当てのあるキーは読み替えたキーを返す (Ctrl+U/I/O/P はかな・英字の切り替え、Ctrl+H は BackSpace)。
     /// その場で処理した (文節の長さを変えた・確定した・確定してアプリに通した) なら null。
     /// </summary>
-    internal static int? Translate(CompositionState state, CompositionScene.WithInput withInput, CompositionEnv env, int vk)
+    internal static int? Translate(CompositionState state, CompositionScene.WithInput withInput, CompositionEnv env, KeyPress key)
     {
+        var vk = key.Vk;
         var converting = withInput as CompositionScene.Converting;
+        var mac = env.Settings.ControlKeys == Config.ControlKeyLayout.Mac ? MacControlShortcut(vk) ?? MacControlSymbol(key) : null;
+        // 矢印・ページ送りに読み替えるのは、その操作を使い切るときだけ (fork)。英字だけを打っている途中の ↑↓←→ と、変換していないときのページ送りは
+        // 使い道が無く、読み替えると ↓ だけがアプリに届く。割り当てなしと同じく、確定して Ctrl とキーをアプリへ送る
+        if (mac is { } target && !MacShortcutUsable(target, converting, withInput, env))
+        {
+            CompositionCommit.Commit(state, withInput, env);
+            KeyStrokes.PassKey(state, env);
+            return null;
+        }
         // 設定「Control キーの割り当て」が ATOK 風: Ctrl + K / L で文節の長さを変える。変換中だけ (Shift + ← → と同じ。issue #599)
         if (converting is not null && env.Settings.ControlKeys == Config.ControlKeyLayout.Atok && vk is 'K' or 'L')
         {
@@ -27,20 +37,20 @@ internal static class ControlShortcuts
         {
             vk = bound switch
             {
-                ControlKeyTarget.Key key => key.Vk,
+                ControlKeyTarget.Key keyTarget => keyTarget.Vk,
                 ControlKeyTarget.HalfWidth => HalfWidthKey(withInput, env),
                 _ => throw new System.Diagnostics.UnreachableException(),
             };
         }
         // 設定「Control キーの割り当て」が macOS 風: 組み込みの Ctrl+U/I/O/P/H より先に見る (issue #643)
-        else if (env.Settings.ControlKeys == Config.ControlKeyLayout.Mac && MacControlShortcut(vk) is { } mac)
+        else if (mac is { } macKey)
         {
-            if (mac is ResizeExtend or ResizeShrink)
+            if (macKey is ResizeExtend or ResizeShrink)
             {
-                if (converting is not null) CompositionLifecycle.Update(state, converting, ClauseResize.Resize(converting.Input, converting.Conversion, env, mac == ResizeExtend ? +1 : -1));
+                if (converting is not null) CompositionLifecycle.Update(state, converting, ClauseResize.Resize(converting.Input, converting.Conversion, env, macKey == ResizeExtend ? +1 : -1));
                 return null;
             }
-            vk = mac;
+            vk = macKey;
         }
         else if (ControlShortcut(vk) is { } function)
         {
@@ -71,6 +81,8 @@ internal static class ControlShortcuts
     /// <summary>
     /// 設定「Control キーの割り当て」が macOS 風のときの割り当て。J K L = ひらがな / カタカナ / 全角英字、H D = 1 文字消す、
     /// N P = 次 / 前の候補、B F A E = カーソル移動、O I = 文節を伸ばす / 縮める。
+    /// fork: W = 文節を伸ばす、V R = 候補の次 / 前のページ、M = 確定 (Emacs の Ctrl+M。割り当てが無いと、確定してから Ctrl+M をアプリに送るので、
+    /// Ctrl+M を Enter にしているアプリやキー割り当てのソフトでは改行まで入っていた)。
     /// </summary>
     private static int? MacControlShortcut(int vk) => vk switch
     {
@@ -87,7 +99,28 @@ internal static class ControlShortcuts
         'E' => 0x23,
         'O' => ResizeExtend,
         'I' => ResizeShrink,
+        'W' => ResizeExtend,
+        'V' => VirtualKeys.PageDown,
+        'R' => VirtualKeys.PageUp,
+        'M' => VirtualKeys.Return,
         _ => null,
+    };
+
+    /// <summary>
+    /// fork: macOS 風の記号キー。Ctrl+; ・Ctrl+: ・Ctrl+' はローマ字 (半角英字) にする (F10)。配列で仮想キーが違う (; は US が 0xBA・JIS が 0xBB) ので、
+    /// キーが入力する文字で選ぶ。: は Shift を押さずに打つキー (JIS 配列) だけで、US 配列の Ctrl+Shift+; ・Ctrl+Shift+' は割り当てない
+    /// (英数への切り替えのキーとして Mac の IME が使う)。
+    /// </summary>
+    private static int? MacControlSymbol(KeyPress key) =>
+        VirtualKeys.IsLetter(key.Vk) || key.Shift ? null : key.Ch is ';' or ':' or '\'' ? VirtualKeys.F10 : null;
+
+    /// <summary>fork: macOS 風の割り当てを、今の入力で使い切れるか。矢印は変換中か かなの入力中だけ、ページ送りは変換中だけ。</summary>
+    private static bool MacShortcutUsable(int target, CompositionScene.Converting? converting, CompositionScene.WithInput withInput, CompositionEnv env) => target switch
+    {
+        VirtualKeys.PageUp or VirtualKeys.PageDown => converting is not null,
+        VirtualKeys.Up or VirtualKeys.Down or VirtualKeys.Left or VirtualKeys.Right =>
+            converting is not null || !CompositionText.IsAlphanumeric(CompositionText.Read(withInput.Input.Text, env), env),
+        _ => true,
     };
 
     private static int HalfWidthKey(CompositionScene.WithInput scene, CompositionEnv env)
