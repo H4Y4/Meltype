@@ -1126,10 +1126,12 @@ public sealed class Settings
     /// </summary>
     internal static void MigrateToV15(JsonObject values, JsonObject? global = null)
     {
-        string[] legacy = ["FullWidthParentheses", "SquareBrackets", "Slash"];
+        // fork (H4Y4) の「全角にする記号」(FullWidthSymbols)・「半角にする記号」(HalfWidthSymbols)・「¥ キーで入力する文字」(YenKey) も、ここで Symbols に移す
+        string[] legacy = ["FullWidthParentheses", "SquareBrackets", "Slash", "FullWidthSymbols", "HalfWidthSymbols", "YenKey"];
         if (!legacy.Any(values.ContainsKey)) return;
         JsonNode? Value(string key) => values.ContainsKey(key) ? values[key] : global?[key];
         static bool On(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var on) && on;
+        static string Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
         var symbols = new JsonObject();
         if (On(Value("FullWidthParentheses"))) symbols["()"] = "（）";
         if (On(Value("SquareBrackets"))) symbols["[]"] = "［］";
@@ -1138,8 +1140,25 @@ public sealed class Settings
             if (string.Equals(style, "MiddleDot", StringComparison.OrdinalIgnoreCase)) symbols["/"] = "・";
             else if (string.Equals(style, "FullWidth", StringComparison.OrdinalIgnoreCase)) symbols["/"] = "／";
         }
+        MigrateForkSymbolWidths(symbols, Text(Value("FullWidthSymbols")), Text(Value("HalfWidthSymbols")),
+            string.Equals(Text(Value("YenKey")), "Backslash", StringComparison.OrdinalIgnoreCase));
         foreach (var key in legacy) values.Remove(key);
         values[nameof(Symbols)] = symbols;
+    }
+
+    /// <summary>
+    /// fork の記号の幅の設定を Symbols の行にする。書いた記号を含む行を、全角なら最後の形 (（）・［］・＃ など)、半角なら打ったまま にする。
+    /// 対になる記号は、開きか閉じのどちらかを書いていれば行にする。両方に書いた記号は、fork と同じく半角にする。
+    /// / は fork でも対象外 (中黒の設定を使った) なので移さない。¥ キーを \ にしていたら、\ を半角のままにする。
+    /// </summary>
+    internal static void MigrateForkSymbolWidths(JsonObject symbols, string full, string half, bool backslash)
+    {
+        foreach (var row in SymbolRow.All)
+        {
+            if (row.Typed == "/") continue;
+            if (row.Typed.Any(half.Contains) || (backslash && row.Typed == "\\")) symbols[row.Typed] = row.Typed;
+            else if (row.Typed.Any(full.Contains)) symbols[row.Typed] = row.Forms[^1];
+        }
     }
 
     private static bool IsKeyboardMode(JsonObject values) =>

@@ -122,6 +122,24 @@ public static class SettingsJsonTests
     }
 
     [Fact]
+    public static void SettingsJson_ForkSymbolWidthsMoveToSymbolForms()
+    {
+        // fork の v9 の「全角にする記号」「半角にする記号」「¥ キー」を Symbols に移す (fork の config.json の実際の値)。
+        // 対の記号は片方だけ書いても行にし、両方の一覧に書いた記号は半角、/ は移さない
+        using var directory = new TempDirectory();
+        var path = directory.Write("config.json", """
+            { "SettingsVersion": 9, "FullWidthSymbols": "()|/", "HalfWidthSymbols": "\"#$%&'*+:;<=>@\\^_`{|}~", "YenKey": "Yen" }
+            """);
+        var loaded = Settings.Load(path);
+        Assert.Equal("\"=\",#=#,$=$,%=%,&=&,'=',()=（）,*=*,+=+,:=:,;=;,<=<,===,>=>,\\=\\,^=^,`=`,{}={},|=|,~=~",
+            string.Join(",", loaded.Symbols.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")));
+
+        File.WriteAllText(path, """{ "SettingsVersion": 9, "FullWidthSymbols": "[", "YenKey": "Backslash" }""");
+        Assert.Equal("[]=［］,\\=\\", string.Join(",", Settings.Load(path).Symbols.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}")));
+        Assert.DoesNotContain("FullWidthSymbols", File.ReadAllText(path));
+    }
+
+    [Fact]
     public static void SettingsJson_ShowTypedKeysMovesToTheChoice()
     {
         // v13: ShowTypedKeys (真偽値) を TypedKeys (選択肢) にした。プロファイルごとの ON・OFF も残る
