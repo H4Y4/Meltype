@@ -355,6 +355,17 @@ public static class FormKeysTests
         Assert.Equal("です", k.Showing);
     }
     [Fact]
+    public static void F8_ShowsFullWidthSymbolsAsHalfWidth()
+    {
+        // fork: Microsoft IME と同じく、F8 (半角カナ表示) では全角の記号も半角にする
+        var k = new Keyboard();
+        k.Type("wa-i!");
+        k.Press(VirtualKeys.F8);
+        Assert.Equal("ﾜｰｲ!", k.Showing);
+        Assert.Equal("ｱ,.!~ A1 ¥'", CompositionText.HalfWidthDisplay("ｱ，．！～　Ａ１　￥’"));
+        Assert.Equal("ｱ！", KanaChars.ToHalfWidthKatakana("ア！"), "候補に出す半角カナは、今までどおり記号を変えない");
+    }
+    [Fact]
     public static void F8_HalfWidthKatakana()
     {
         // Issue #74: F8 で半角カタカナ (Microsoft IME と同じ)。濁点・半濁点は ﾞ ﾟ に分ける

@@ -140,9 +140,29 @@ internal static partial class CompositionText
         {
             DisplayMode.Hiragana => hiragana,
             DisplayMode.Katakana => KanaChars.ToKatakana(hiragana),
-            _ => KanaChars.ToHalfWidthKatakana(KanaChars.ToKatakana(hiragana)),
+            _ => HalfWidthDisplay(KanaChars.ToHalfWidthKatakana(KanaChars.ToKatakana(hiragana))),
         });
     }
+
+    /// <summary>
+    /// fork: F8 (半角カナ表示) では、Microsoft IME と同じく全角の英数字・記号・空白も半角にする (ﾜｰｲ！ → ﾜｰｲ!)。
+    /// 候補に出す半角カナ (KanaChars.ToHalfWidthKatakana) は、今までどおり記号を変えない。
+    /// </summary>
+    internal static string HalfWidthDisplay(string halfWidthKatakana) => string.Create(halfWidthKatakana.Length, halfWidthKatakana, static (chars, text) =>
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            chars[i] = text[i] switch
+            {
+                '　' => ' ',
+                '’' => '\'',
+                '”' => '"',
+                '￥' => '¥',
+                >= '！' and <= '～' => (char)(text[i] - 0xFEE0),
+                var c => c,
+            };
+        }
+    });
 
     /// <summary>数字だけの入力 (<see cref="IsNumeric"/>) の表示。読点のほかは打った半角のまま (10:00、-)。英文の続きと、, から始まる入力 (1 を確定した後の ,000) は、すべて打ったまま。</summary>
     internal static ComposedText Numeric(TextReading state, TextEnv env) =>
