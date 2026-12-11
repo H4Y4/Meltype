@@ -130,8 +130,19 @@ internal static class AnswerFixes
     /// (なら → 奈良、しか → 歯科、なの → 名の、した → 下、したい → 死体)。
     /// </summary>
     private static bool IsParticleAfterEnglish(AnswerContext context, FixedAnswer clause) =>
-        (NounAttachedWords.Contains(clause.Reading) || context.StartsWithSuruForm(clause.Reading)) &&
+        (NounAttachedWords.Contains(clause.Reading) || context.StartsWithSuruForm(clause.Reading) && IsShortWordBeforeKana(clause)) &&
         clause.Text.Length > 0 && !KanaChars.IsKana(clause.Text[0]) && clause.Text != clause.Reading;
+
+    /// <summary>
+    /// fork: 漢字の部分の読みが 3 文字以下 (死体|です・使用・下)。する の活用を漢字にしたものはこの長さに収まる。
+    /// 読みの長い語 (cpu + しようりつ → 使用率・しようしゃ → 使用者) は する の活用でなく名詞なので、かなに戻さない (cpuしよう率 になっていた)。
+    /// </summary>
+    private static bool IsShortWordBeforeKana(FixedAnswer clause)
+    {
+        var tail = 0;
+        while (tail < clause.Text.Length && tail < clause.Reading.Length && clause.Text[^(tail + 1)] == clause.Reading[^(tail + 1)]) tail++;
+        return clause.Reading.Length - tail <= 3;
+    }
 
     // 名詞に付く付属語。文節の読み全体と比べるので、変換エンジンが 1 つの文節にまとめる形 (には・なので) も並べる。
     // か は入れない: 英単語の後ろの 化 (docker化・API化) を変換エンジンが出したときに、かなに戻してしまう
