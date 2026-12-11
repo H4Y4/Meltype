@@ -242,6 +242,9 @@ internal sealed class MozcServer(string serverPath, string profileDirectory) : I
     {
         // ipc/ipc_path_manager.cc の GetPathName。Linux は先頭の '/' を NUL にした抽象名前空間の名前
         var path = $"/tmp/.mozc.{key}.session";
+        // macOS の mozc_server は名前の最後の 1 文字が欠けたソケットを作る (unix_ipc.cc がアドレスの長さを sizeof(sun_family) + 名前の長さにしていて、
+        // macOS の sockaddr_un は sun_family の前に 1 バイトの sun_len があるため)。名前どおりのものが無ければ、欠けた名前につなぐ
+        if (OperatingSystem.IsMacOS() && !File.Exists(path)) path = path[..^1];
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified) { SendTimeout = TimeoutMs, ReceiveTimeout = TimeoutMs };
         socket.Connect(new UnixDomainSocketEndPoint(OperatingSystem.IsLinux() ? "\0" + path[1..] : path));
         socket.Send(request);
@@ -317,7 +320,7 @@ internal sealed class MozcServer(string serverPath, string profileDirectory) : I
         {
             // Windows の mozc_server は、キーのファイルを書き込みのロックを持ったまま開いている (base/process_mutex.cc)。
             // Mozc の読み方 (ipc/ipc_path_manager.cc) と同じく、書き込み・削除を共有して読む
-            using var file = new FileStream(KeyFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var file = OpenKeyFile();
             info = IPCPathInfo.Parser.ParseFrom(file);
         }
         catch (Exception ex) when (Config.DataFile.IsFileError(ex) || ex is InvalidProtocolBufferException)
@@ -346,6 +349,26 @@ internal sealed class MozcServer(string serverPath, string profileDirectory) : I
         _server = info;
         return true;
     }
+
+    /// <summary>
+    /// キーのファイルを読むために開く。macOS・Linux の .NET は、読むだけでもファイルに flock の共有ロックを掛ける。
+    /// macOS の mozc_server はキーのファイルを fcntl でロックしたまま開いていて、macOS では flock と fcntl のロックがぶつかる (Linux はぶつからない) ため、
+    /// .NET の開き方では毎回「ほかのプロセスが使っている」になる。そこで .NET を通さずに open(2) で開く (ロックを掛けない)。
+    /// </summary>
+    private FileStream OpenKeyFile()
+    {
+        if (OperatingSystem.IsWindows()) return new FileStream(KeyFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var fd = UnixOpen(KeyFile, 0 /* O_RDONLY */);
+        if (fd < 0)
+        {
+            var errno = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            throw errno == 2 /* ENOENT */ ? new FileNotFoundException(null, KeyFile) : new IOException($"open: errno {errno}", errno);
+        }
+        return new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(fd, ownsHandle: true), FileAccess.Read);
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "open", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Ansi)]
+    private static extern int UnixOpen([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path, int flags);
 
     // 動いているプロセスの実行ファイル (シンボリックリンクを解決したもの)。終わっている・読めなければ null
     private static string? ServerPath(uint processId)
