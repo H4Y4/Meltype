@@ -234,6 +234,8 @@ guard let bundleIdentifier = Bundle.main.bundleIdentifier,
     exit(1)
 }
 NSRegisterServicesProvider(ModeServices.shared, ModeServices.portName)
+// fork: パスワード欄で ABC に切り替わったら、欄を出たときに Meltype に戻す
+SecureInputSourceRestore.shared.start()
 NativeCore.shared.startBackgroundConversion()
 NativeCore.shared.startKeyCount()
 // 終了するときに llama-server を止める (ログアウトなどの終了と、SIGTERM。強制終了で残ったものは、次に起動したときに止める)

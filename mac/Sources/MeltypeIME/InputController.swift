@@ -108,6 +108,12 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
         return secureInputOwnedByApp && safariApps.contains(app)
     }
 
+    /// fork: 前面のアプリのフォーカスのある欄がパスワード欄か (SecureInputSourceRestore が、欄を出たかを見る)。分からなければ nil
+    static func frontmostFieldIsSecure() -> Bool? {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
+        return focusedFieldIsSecure(front.processIdentifier)
+    }
+
     private static func focusedFieldIsSecure(_ pid: pid_t) -> Bool? {
         let application = AXUIElementCreateApplication(pid)
         // 応答しないアプリからの取得で打鍵を長く止めない。
