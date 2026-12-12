@@ -79,9 +79,11 @@ struct CandidateList: Decodable {
     /// 選んでいる候補の意味。候補で meaningDelayMs 止まったら注釈に出す
     let selectedMeaning: String?
     let meaningDelayMs: Int
+    /// fork: 選んでいる候補の意味の見出し・切らない意味・出典。あれば候補の窓の横のパネル (MeaningPanel) にすぐ出す
+    let selectedMeaningDetail: MeaningDetail?
 
     init(items: [String], notes: [String?], colors: [String?]? = nil, numbered: Bool, selected: Int,
-         selectedMeaning: String?, meaningDelayMs: Int) {
+         selectedMeaning: String?, meaningDelayMs: Int, selectedMeaningDetail: MeaningDetail? = nil) {
         self.items = items
         self.notes = notes
         self.colors = colors
@@ -89,7 +91,16 @@ struct CandidateList: Decodable {
         self.selected = selected
         self.selectedMeaning = selectedMeaning
         self.meaningDelayMs = meaningDelayMs
+        self.selectedMeaningDetail = selectedMeaningDetail
     }
+}
+
+/// fork: 候補の意味の詳しい形。word は見出し語 (橋)、reading はその読み (はし。分からなければ nil)、full は切らない意味、source は出典
+struct MeaningDetail: Decodable, Equatable {
+    let word: String
+    let reading: String?
+    let full: String
+    let source: String
 }
 
 /// libMeltypeNative.dylib を読み込んで呼ぶ。Meltype.app/Contents/Frameworks に置く (build.sh)。

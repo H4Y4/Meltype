@@ -192,6 +192,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
     private var meaningRequest: MeaningRequest?
     private var meaningTimer: Timer?
     private var meaning: String?
+    private var meaningDetail: MeaningDetail?
 
     private struct Row {
         let index: Int
@@ -281,7 +282,9 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         window.level = NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, Int(aboveWindowLevel) + 1))
 
         var request: MeaningRequest?
-        if let list, list.items.indices.contains(list.selected), let text = list.selectedMeaning, !text.isEmpty {
+        // fork: 見出し付きの意味があれば、一覧の下ではなく横のパネルにすぐ出す (layout の最後)
+        meaningDetail = list.flatMap { $0.items.indices.contains($0.selected) ? $0.selectedMeaningDetail : nil }
+        if meaningDetail == nil, let list, list.items.indices.contains(list.selected), let text = list.selectedMeaning, !text.isEmpty {
             request = MeaningRequest(clause: clause, index: list.selected, candidate: list.items[list.selected],
                                      text: text, milliseconds: list.meaningDelayMs)
         }
@@ -314,6 +317,8 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         meaningTimer = nil
         meaningRequest = nil
         meaning = nil
+        meaningDetail = nil
+        MeaningPanel.shared.hide()
         content = nil
         rowsKey = nil
         rows = []
@@ -363,6 +368,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         let guideLineHeight = ceil(layoutManager.defaultLineHeight(for: Self.guideFont))
         guard width > rowInset + scrollerWidth + numberWidth, remaining >= guideLineHeight else {
             window.orderOut(nil)
+            MeaningPanel.shared.hide()
             return
         }
 
@@ -397,6 +403,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         let heights = sections.map(\.1).filter { $0 > 0 }
         guard !heights.isEmpty else {
             window.orderOut(nil)
+            MeaningPanel.shared.hide()
             return
         }
         let selectionWasVisible = table.selectedRow >= 0 && !scroll.isHidden
@@ -422,6 +429,12 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         window.setFrame(frame, display: true)
         window.ignoresMouseEvents = scrollHeight == 0
         if !window.isVisible { window.orderFrontRegardless() }
+        // fork: 一覧を出しているときだけ、選んでいる候補の意味を横のパネルに出す
+        if let meaningDetail, scrollHeight > 0 {
+            MeaningPanel.shared.show(meaningDetail, beside: frame, growsUp: content.placement.above, level: window.level)
+        } else {
+            MeaningPanel.shared.hide()
+        }
     }
 
     private func styled(_ text: String, font: NSFont, color: NSColor,

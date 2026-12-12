@@ -86,6 +86,49 @@ public static class PresentationTests
         Assert.Equal(null, meanings.Lookup("はし", "はし"), "かなだけの候補には出さない");
     }
     [Fact]
+    public static void Fork_CandidateMeaning_Headword()
+    {
+        // 辞書の見出し (Mac 版のパネルの はし【橋】): 見出し語と、文節の読みから後ろのかなを外した読み
+        var meanings = MeaningDictionary.Load();
+        foreach (var (text, reading, word, headReading) in new[]
+        {
+            ("箸を", "はしを", "箸", "はし"), ("橋", "きょう", "橋", "きょう"), ("持って", "もって", "持つ", "もつ"),
+            ("美しかった", "うつくしかった", "美しい", "うつくしい"),
+        })
+        {
+            var entry = meanings.LookupEntry(text, reading);
+            Assert.Equal(word, entry?.Word, text);
+            Assert.Equal(headReading, entry?.Reading, text + " の読み");
+            Assert.Equal(meanings.Lookup(text, reading), entry?.Meaning, text + " の意味は Lookup と同じ");
+        }
+        // 辞書は意味を 200 文字まで持つ。Lookup と一覧の中の注釈は 1 つの意味を 60 文字まで、Mac のパネルは切らない
+        var bridge = meanings.LookupEntry("橋", "はし")!;
+        Assert.True(bridge.Full.EndsWith("状態にあるもの。", StringComparison.Ordinal), "切らない意味: " + bridge.Full);
+        Assert.True(bridge.Meaning.Length == MeaningDictionary.ShortLength && bridge.Meaning.EndsWith('…'), "短い意味は 60 文字で切る: " + bridge.Meaning);
+        Assert.Equal(bridge.Meaning, meanings.Lookup("橋", "はし"));
+        Assert.True(meanings.Lookup("整形", "せいけい") is not null, "JMdict のよく使う印の無い語にも意味がある");
+        Assert.Equal("😀😀…", MeaningDictionary.Shorten("😀😀😀😀", 6), "サロゲートペアの途中では切らない");
+        Assert.Equal(null, MeaningDictionary.HeadwordReading("橋を", 1, "橋", null), "読みが分からなければ出さない");
+        Assert.Equal(null, MeaningDictionary.HeadwordReading("橋を", 1, "橋", "はしが"), "後ろのかなが読みと合わなければ出さない");
+        Assert.Equal(null, MeaningDictionary.HeadwordReading("メール", 3, "メール", "めーる"), "かなだけの見出しには読みを付けない");
+    }
+    [Fact]
+    public static void Fork_CandidateMeaning_JsonHasDetail()
+    {
+        // Mac 版に渡す JSON に、意味の見出し語・読み・切らない意味・出典が入る。意味が無ければ null
+        var detail = new MeaningDetail("橋", "はし", "長い意味。", "ウィクショナリー日本語版");
+        var view = new CompositionView("橋", ["橋", "箸"], 0, true, "", Meaning: "短い意味", MeaningDetail: detail);
+        using var json = System.Text.Json.JsonDocument.Parse(new SessionResult(true, [], view).ToJson());
+        var shown = json.RootElement.GetProperty("view").GetProperty("candidates").GetProperty("selectedMeaningDetail");
+        Assert.Equal("橋", shown.GetProperty("word").GetString());
+        Assert.Equal("はし", shown.GetProperty("reading").GetString());
+        Assert.Equal("長い意味。", shown.GetProperty("full").GetString());
+        Assert.Equal("ウィクショナリー日本語版", shown.GetProperty("source").GetString());
+        using var none = System.Text.Json.JsonDocument.Parse(new SessionResult(true, [], view with { Meaning = null, MeaningDetail = null }).ToJson());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null,
+            none.RootElement.GetProperty("view").GetProperty("candidates").GetProperty("selectedMeaningDetail").ValueKind);
+    }
+    [Fact]
     public static void CandidateNotes_SessionJsonKeepsDisplayText()
     {
         // Core 内は Enum で保持し、Native 向け JSON だけで表示文字列にする。

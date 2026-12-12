@@ -11,9 +11,18 @@ namespace Meltype.Composition;
 /// <summary>変換中の表示: 文節・候補の一覧・候補の注記と意味。</summary>
 internal static class ConvertingPresentation
 {
-    /// <summary>選んでいる候補の意味: 日本語の意味 (ウィクショナリー)、無ければ英訳 (JMdict)。</summary>
-    private static string? CandidateMeaning(CompositionEnv env, ChosenClause clause) =>
-        env.Services.Meanings?.Lookup(clause.Text, clause.IsEnglish ? null : clause.Reading) ?? env.Services.Translations?.Meaning(clause.Text);
+    /// <summary>
+    /// 選んでいる候補の意味: 日本語の意味 (ウィクショナリー)、無ければ英訳 (JMdict)。
+    /// fork: 見出し語・読み・切らない意味・出典も返す (Mac 版の辞書のパネル)。英訳の見出しは候補のまま、読みは文節の読み。
+    /// </summary>
+    private static (string Meaning, MeaningDetail Detail)? CandidateMeaning(CompositionEnv env, ChosenClause clause)
+    {
+        if (env.Services.Meanings?.LookupEntry(clause.Text, clause.IsEnglish ? null : clause.Reading) is { } entry)
+            return (entry.Meaning, new MeaningDetail(entry.Word, entry.Reading, entry.Full, "ウィクショナリー日本語版"));
+        if (env.Services.Translations?.Meaning(clause.Text) is not { } english) return null;
+        var reading = !clause.IsEnglish && clause.Text.Any(KanaChars.IsKanji) ? clause.Reading : null;
+        return (english, new MeaningDetail(clause.Text, reading, english, "JMdict"));
+    }
 
     /// <summary>
     /// 候補の右に小さく出す注記: Zenzai の答え、英訳 (complex)、半角 / 全角 (同じ記号・英数字の半角と全角が両方候補にあるとき。# と ＃ は見分けにくい)。
@@ -44,6 +53,7 @@ internal static class ConvertingPresentation
         var zenzai = conversion.ChosenClauses.Any(c => c.ZenzaiText is { } z && c.Text == z);
         var contextHint = ViewParts.JoinHints(env.Settings.KeigoMode ? "リアルタイム敬語変換 ON" : null, zenzai ? "Zenzai" : null);
         var clauses = conversion.ChosenClauses.Select(c => ChosenClause.Composed([c])).ToList();
+        var meaning = CandidateMeaning(env, selected);
         return new ComposedView(
             ComposedText.Concat(clauses),
             [.. selected.Candidates.Select(c => ClauseText.Candidate(selected.Clause, c))],
@@ -53,9 +63,10 @@ internal static class ConvertingPresentation
             clauses,
             conversion.Selected,
             CandidateNotes(selected),
-            CandidateMeaning(env, selected),
+            meaning?.Meaning,
             ViewParts.Suggestion(CompositionSpelling.MisspellingSuggestion(input, env)),
             Typed: ViewParts.TypedKeys(input, conversion, env),
-            Committed: ComposedText.Concat(clauses), ContextHint: contextHint, Colors: selected.Colors);
+            Committed: ComposedText.Concat(clauses), ContextHint: contextHint, Colors: selected.Colors,
+            MeaningDetail: meaning?.Detail);
     }
 }

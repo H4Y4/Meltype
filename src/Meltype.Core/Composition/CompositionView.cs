@@ -42,7 +42,12 @@ public sealed record CompositionView(
     // 変換中の文字の中のカーソルを、末尾から何文字 (UTF-16) 前に置くか (読みの途中を直している間だけ 1 以上)
     int CaretBack = 0,
     // 候補と同じ順・件数の色見本 (#rrggbbaa)。色見本が無い候補は null、一覧全体で不要なら null
-    IReadOnlyList<string?>? Colors = null);
+    IReadOnlyList<string?>? Colors = null,
+    // fork: 意味の見出し・切らない意味・出典 (Mac 版の、候補の一覧の横の辞書のパネル)。無ければ null
+    MeaningDetail? MeaningDetail = null);
+
+/// <summary>fork: 選んでいる候補の意味の詳しい形。Word は見出し語 (橋)、Reading はその読み (はし。分からなければ null)、Full は切らない意味、Source は出典。</summary>
+public sealed record MeaningDetail(string Word, string? Reading, string Full, string Source);
 
 /// <summary>
 /// キーを 1 つ押した。Ch は入力する文字 (キーボード配列は OS 側で解決済み。文字を生まないキーなら null)。

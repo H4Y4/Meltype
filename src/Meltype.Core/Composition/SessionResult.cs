@@ -107,6 +107,7 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
         builder.Append(",\"selected\":").Append(predictions ? view.SelectedPrediction : view.SelectedIndex)
             .Append(",\"selectedMeaning\":");
         AppendNullable(builder, view.Meaning);
+        AppendMeaningDetail(builder, view.Meaning is null ? null : view.MeaningDetail);
         // 一覧・view・result を閉じる
         builder.Append(",\"meaningDelayMs\":").Append(MeaningDelayMs).Append("}}}");
         return builder.ToString();
@@ -143,11 +144,32 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
             SelectedIndex = candidates ? view.SelectedIndex : -1,
             Notes = candidates ? view.Notes : null,
             Meaning = candidates ? view.Meaning : null,
+            MeaningDetail = candidates ? view.MeaningDetail : null,
             Predictions = predictions ? view.Predictions : null,
             SelectedPrediction = predictions ? view.SelectedPrediction : -1,
             Numbered = candidates && numberKeysSelect,
             Colors = (candidates || predictions) ? view.Colors : null,
         };
+    }
+
+    /// <summary>fork: 意味の見出し語・読み・切らない意味・出典 (Mac 版の、候補の一覧の横の辞書のパネル)。無ければ null。</summary>
+    private static void AppendMeaningDetail(StringBuilder builder, MeaningDetail? detail)
+    {
+        builder.Append(",\"selectedMeaningDetail\":");
+        if (detail is null)
+        {
+            builder.Append("null");
+            return;
+        }
+        builder.Append("{\"word\":");
+        AppendString(builder, detail.Word);
+        builder.Append(",\"reading\":");
+        AppendNullable(builder, detail.Reading);
+        builder.Append(",\"full\":");
+        AppendString(builder, detail.Full);
+        builder.Append(",\"source\":");
+        AppendString(builder, detail.Source);
+        builder.Append('}');
     }
 
     private static void AppendNullable(StringBuilder builder, string? text)
