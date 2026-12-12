@@ -79,6 +79,7 @@ final class MeaningPanel {
         label.frame = NSRect(x: Self.padding, y: frame.height - Self.padding - shownHeight, width: textWidth, height: shownHeight)
         panel.level = level
         panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
         panel.contentView?.setAccessibilityLabel(label.attributedStringValue.string)
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
@@ -91,14 +92,15 @@ final class MeaningPanel {
         if let panel, let label { return (panel, label) }
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 60),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        // 候補の窓 (CompositionPanel) と同じ背景と影
-        panel.backgroundColor = .windowBackgroundColor
+        // 候補の窓 (CompositionPanel) と同じ、角の丸いすりガラスの地と影
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.hasShadow = true
         // 打っている入力欄からフォーカスもクリックも奪わない
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-        let content = NSView()
+        let content = CompositionPanel.makeBackground()
         content.setAccessibilityElement(true)
         content.setAccessibilityRole(.staticText)
         let label = NSTextField(wrappingLabelWithString: "")

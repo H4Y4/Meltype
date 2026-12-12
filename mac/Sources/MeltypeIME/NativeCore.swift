@@ -62,8 +62,6 @@ struct CompositionView: Decodable {
     let caretBack: Int
     let hint: String
     let spellingSuggestion: String?
-    /// 打ったキー (見えている文字と違うときだけ)
-    let typedKeys: String?
     /// 一覧に出す候補 (出さないなら nil)
     let candidates: CandidateList?
 }

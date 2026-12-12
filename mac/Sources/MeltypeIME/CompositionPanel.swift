@@ -145,23 +145,63 @@ private final class CandidateScrollView: NSScrollView {
 private final class CandidateRowView: NSTableRowView {
     var choose: ((CandidateRowView) -> Bool)?
 
+    // fork: macOS 標準の日本語入力と同じく、選んでいる候補をシステムの強調色の角丸で塗る。
+    // 候補の窓はキーウインドウにならないので、強調表示 (isEmphasized) を常に使う (使わないと灰色になる)
+    override var isEmphasized: Bool {
+        get { true }
+        set {}
+    }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        guard selectionHighlightStyle != .none else { return }
+        NSColor.selectedContentBackgroundColor.setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: CompositionPanel.selectionRadius,
+                     yRadius: CompositionPanel.selectionRadius).fill()
+    }
+
     override func accessibilityPerformPress() -> Bool {
         choose?(self) ?? false
     }
 }
 
+/// fork: 候補の行。選んでいる行 (強調色の地) では、文字を地の上の色 (白) にする。
+private final class CandidateCellView: NSTableCellView {
+    var labels: [(label: NSTextField, text: NSAttributedString)] = []
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet { recolor() }
+    }
+
+    func recolor() {
+        let selected = backgroundStyle == .emphasized
+        for (label, text) in labels {
+            guard selected else {
+                label.attributedStringValue = text
+                continue
+            }
+            let shown = NSMutableAttributedString(attributedString: text)
+            shown.addAttribute(.foregroundColor, value: NSColor.alternateSelectedControlTextColor, range: NSRange(location: 0, length: shown.length))
+            label.attributedStringValue = shown
+        }
+    }
+}
+
 /// Core が返した一覧と案内を、入力先のフォーカスを保ったまま表示する。
 final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-    private static let padding: CGFloat = 8
+    private static let padding: CGFloat = 6
     private static let spacing: CGFloat = 4
-    private static let candidatePadding: CGFloat = 4
+    private static let candidatePadding: CGFloat = 3
+    // fork: macOS 標準の日本語入力のような、角の丸いすりガラスの窓と、角丸の選択
+    private static let cornerRadius: CGFloat = 10
+    static let selectionRadius: CGFloat = 6
     private static let noteGap: CGFloat = 12
     private static let numberColumnWidth: CGFloat = 26
     // Windows IME の候補窓と同じ論理サイズにそろえ、入力欄の書式で一覧の高さが変わらないようにする。
     private static let candidateFont = NSFont.systemFont(ofSize: 15)
     private static let guideFont = NSFont.systemFont(ofSize: 12)
     private static let meaningFont = NSFont.systemFont(ofSize: 13)
-    private static let candidateRowHeight: CGFloat = 32
+    // fork: macOS 標準の日本語入力に近い、詰めた行の高さ
+    private static let candidateRowHeight: CGFloat = 26
     private static let swatchSize: CGFloat = 14
     private static let swatchGap: CGFloat = 8
     // Windows IME の候補窓 (kMaxWidth) と同じ上限。長い案内や候補でパネルが広がりすぎないようにする。
@@ -249,8 +289,11 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         window.setAccessibilityLabel("Meltype の変換候補と入力案内")
         window.hidesOnDeactivate = false
         window.hasShadow = true
-        window.backgroundColor = .windowBackgroundColor
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
+        // fork: 窓の地はメニューと同じすりガラス (ライト / ダークに合わせる) にし、角を丸める
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = Self.makeBackground()
 
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -274,6 +317,28 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         table.action = #selector(candidateClicked(_:))
 
         window.contentView?.subviews = [guideLabel, scroll, positionLabel, meaningLabel]
+    }
+
+    /// fork: 角の丸いすりガラスの地。角は maskImage で切る (すりガラスの効果ごと丸くなる)
+    static func makeBackground() -> NSVisualEffectView {
+        let background = NSVisualEffectView()
+        background.material = .menu
+        background.blendingMode = .behindWindow
+        background.state = .active
+        background.maskImage = roundedMask(radius: cornerRadius)
+        return background
+    }
+
+    static func roundedMask(radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 
     func show(guide: String, list: CandidateList?, converting: Bool, clause: Int, placement: CompositionPanelPlacement,
@@ -346,7 +411,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         let pageStart = content.pageStart
         let end = content.converting ? min(items.count, pageStart + Self.candidatesPerPage) : items.count
         let range = pageStart..<end
-        guideLabel.attributedStringValue = styled(content.guide, font: Self.guideFont, color: .labelColor, lineBreakMode: .byTruncatingTail)
+        guideLabel.attributedStringValue = styled(content.guide, font: Self.guideFont, color: .secondaryLabelColor, lineBreakMode: .byTruncatingTail)
         meaningLabel.attributedStringValue = styled(meaning ?? "", font: Self.meaningFont, color: .secondaryLabelColor)
         let position = content.converting && items.count > Self.candidatesPerPage
             ? "\(max(0, list?.selected ?? 0) + 1) / \(items.count)" : ""
@@ -427,6 +492,8 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
                    documentHeight: documentHeight, revealSelection: selectionWasVisible && viewportShrank)
         // 中身を並べ終えてから大きさを変えて描く。先に大きさを変えると、古い中身のまま広がった枠が一瞬見える。
         window.setFrame(frame, display: true)
+        // 透明な窓の影は中身の形から作るので、大きさを変えたら作り直す (角の丸い影にする)
+        window.invalidateShadow()
         window.ignoresMouseEvents = scrollHeight == 0
         if !window.isVisible { window.orderFrontRegardless() }
         // fork: 一覧を出しているときだけ、選んでいる候補の意味を横のパネルに出す
@@ -531,6 +598,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         label.toolTip = text.string
         label.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(label)
+        (cell as? CandidateCellView)?.labels.append((label, text))
         NSLayoutConstraint.activate([
             label.topAnchor.constraint(equalTo: cell.topAnchor, constant: Self.candidatePadding),
             label.bottomAnchor.constraint(equalTo: cell.bottomAnchor, constant: -Self.candidatePadding)
@@ -540,7 +608,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let item = rows[row]
-        let cell = NSTableCellView()
+        let cell = CandidateCellView()
         let padding = Self.candidatePadding
         let numberWidth = item.number == nil ? 0 : Self.numberColumnWidth
         if let number = item.number {
@@ -583,6 +651,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         } else {
             title.trailingAnchor.constraint(equalTo: trailingTarget, constant: trailingConstant).isActive = true
         }
+        cell.recolor()
         return cell
     }
 
