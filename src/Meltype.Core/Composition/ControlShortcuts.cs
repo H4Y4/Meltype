@@ -119,7 +119,7 @@ internal static class ControlShortcuts
     {
         VirtualKeys.PageUp or VirtualKeys.PageDown => converting is not null,
         VirtualKeys.Up or VirtualKeys.Down or VirtualKeys.Left or VirtualKeys.Right =>
-            converting is not null || !CompositionText.IsAlphanumeric(CompositionText.Read(withInput.Input.Text, env), env),
+            converting is not null || !TypedText.Of(withInput.Input.Text, env).IsAlphanumeric(),
         _ => true,
     };
 

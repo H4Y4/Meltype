@@ -63,7 +63,7 @@ GitHub のアカウントが無い場合は、[公式サイトの報告フォー
 
 `dictionaries/` の辞書 (英単語・固有名詞・同音異義語の候補・文脈の手がかり) への追加は、Pull Request か Issue でお送りください。
 
-外部の辞書から作る分野の辞書 (`dictionaries/domain-*.txt`) は、ライセンスが GPL-3.0 と両立するもの (CC0・CC BY・CC BY-SA・Apache-2.0・GPL-2.0-or-later・修正 BSD など) だけを同梱します。分野ごとにファイルを分け、先頭のコメントと [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に出典とライセンスを書きます。再配布できないもの・条件が分からないものは同梱せず、利用者が自分で `candidates.txt` の形式にしてデータのフォルダーに置きます。
+外部の辞書から作る分野の辞書 (`dictionaries/words/domain-*.txt`) は、ライセンスが GPL-3.0 と両立するもの (CC0・CC BY・CC BY-SA・Apache-2.0・GPL-2.0-or-later・修正 BSD など) だけを同梱します。分野ごとにファイルを分け、先頭のコメントと [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に出典とライセンスを書きます。再配布できないもの・条件が分からないものは同梱せず、利用者が自分で `candidates.txt` の形式にしてデータのフォルダーに置きます。
 
 <br>
 
@@ -250,10 +250,11 @@ Pull Request を作ると、変わったものに合わせて次のチェック�
 | 報告の再現 | いつも | 本文の「## 期待する打鍵と変換」の例 |
 | CLA | いつも | 貢献者ライセンス同意 (上の「コードの貢献と貢献者ライセンス同意」) |
 | lint / csharp | いつも | C# のフォーマットと静的解析 |
+| lint / typescript | いつも | JavaScript・TypeScript のフォーマットと型検査、GitHub の bot のテスト |
 | lint / license-header | いつも | ソースファイルの先頭の表記 (上の「ソースファイルの先頭の表記」) |
 | vulnerability / codeql | いつも | セキュリティの解析 |
 | vulnerability / dependencies | いつも | 依存の脆弱性 |
 
 結果は、チェックの「Details」→「Summary」に表で出ます。
 
-フォーマットは `dotnet format whitespace --folder` で直せます。
+フォーマットは、C# は `dotnet format whitespace --folder`、JavaScript・TypeScript はルートで `pnpm install` の後に `pnpm run format` で直せます。
