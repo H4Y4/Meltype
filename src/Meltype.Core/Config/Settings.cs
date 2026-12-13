@@ -311,9 +311,21 @@ public sealed class Settings
     [Category("英語 / 日本語の判定"), DisplayName("コード入力の REM コメント")]
     public bool CodeCommentRem { get; set; } = true;
 
+    /// <summary>fork: 打っている間、入力途中の子音だけで日本語の末尾を英字に切り替えない (CompositionText.SteadySegments)。既定は本家どおり切り替える。</summary>
+    [Category("英語 / 日本語の判定"), DisplayName("打ちかけの子音で英字に切り替えない"),
+     Description("日本語の後ろに子音を打っただけで、英字の表示に切り替えません (今日hag でなく 今日はg、可war でなく かわr と見せます)。" +
+                 "英単語 (bug・hub・shortcut) と、入力の頭からの英字 (github) は、今までどおり英字にします。")]
+    public bool SteadyLanguageWhileTyping { get; set; }
+
     [Category("変換"), DisplayName("ライブ変換"),
      Description("Meltype キーボードのみ。")]
     public bool LiveConversion { get; set; } = true;
+
+    /// <summary>fork: 打っている途中の語は、かなが 4 文字になるまでライブ変換しない (LiveConversion.LongEnoughWhileTyping)。既定は本家どおり 2 拍から。</summary>
+    [Category("変換"), DisplayName("ライブ変換は語を打ち進めてから"),
+     Description("打っている途中の語は、かなが 4 文字になるまで漢字にしません (えい → 英、かんじ → 感じ → 肝心 のように、打つたびに表示が変わらないように)。" +
+                 "後ろに英語が続いた語・英語のすぐ後ろの語は、今までどおり 2 拍から漢字にします。Meltype キーボードのみ。")]
+    public bool LiveConversionWaitsForWord { get; set; }
 
     [Category("変換"), DisplayName("予測変換の候補"),
      Description("確定した語句をデータフォルダー" + AppPaths.DataDirectoryMark + "の phrases.txt に保存します。")]

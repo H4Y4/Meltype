@@ -111,6 +111,18 @@ internal static class LiveConversion
     internal static bool CountsAsLive(string kana) =>
         kana.Where((c, i) => KanaChars.IsKana(c) && !(i > 0 && KanaChars.IsSmallKana(c) && KanaChars.IsKana(kana[i - 1]))).Count() >= LiveConversionMinLength;
 
+    /// <summary>
+    /// fork: 打っている途中の語 (入力の最後の日本語の区間で、英語の区間のすぐ後ろでもない) は、かなが 4 文字になるまでライブ変換しない (本家は 2 拍から)。
+    /// 短い断片は打つたびに別の語に化けやすく (えい → 英、かんじ → 感じ → 肝心)、表示が頻繁に変わって読みにくいので、v9.6 と同じく打っている途中はかなのまま見せる。
+    /// 数えるのは小書きのかなも含めた文字数 (きょうは・ひょうじ から変換する)。末尾の ん は数えない: 打ちかけの n (kyoun) は確定する形の ん で来るが、
+    /// 次の音で の などになることが多い (今日ん → きょうの と、見せた漢字がかなに戻る)。
+    /// 後ろに英語の区間が続いて閉じた区間 (今日 + not) と、英語の区間のすぐ後ろ (mail + をみる) は、本家どおり 2 拍から変換する (<see cref="CountsAsLive"/>)。
+    /// </summary>
+    internal static bool LongEnoughWhileTyping(string kana) => kana.Count(KanaChars.IsKana) - (kana.EndsWith('ん') ? 1 : 0) >= TypingWordMinLength;
+
+    /// <summary>fork: 打っている途中の語をライブ変換するかなの文字数 (<see cref="LongEnoughWhileTyping"/>)。</summary>
+    private const int TypingWordMinLength = 4;
+
     /// <summary>今の表示 (確定するときと同じ読み。ライブ変換が有効なら日本語区間は漢字に変換済み)。</summary>
     internal static ComposedText CurrentComposed(CompositionTextState text, ConversionEnv env, bool final) =>
         ComposedBeforeCaret(text, env, final) + ComposedText.Kana(CompositionText.TailText(text));
