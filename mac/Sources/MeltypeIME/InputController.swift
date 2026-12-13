@@ -431,8 +431,10 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
 
     private func showCompositionPanel(_ view: CompositionView, markedText: NSString, client: IMKTextInput) {
         // fork: 打っている途中のローマ字 (typedKeys) は出さない (変換中の文字だけで分かる)
-        let guide = [view.spellingSuggestion, view.hint].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "　")
-        guard markedText.length > 0, !guide.isEmpty || view.candidates != nil else {
+        // fork: 「Zenzai」は案内にも候補の注記にも出さない (ZenzaiLabel)
+        let guide = [view.spellingSuggestion, ZenzaiLabel.hint(view.hint)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "　")
+        let candidates = ZenzaiLabel.list(view.candidates)
+        guard markedText.length > 0, !guide.isEmpty || candidates != nil else {
             Self.compositionPanel.hide()
             return
         }
@@ -458,7 +460,7 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
             return
         }
 
-        Self.compositionPanel.show(guide: guide, list: view.candidates, converting: view.converting, clause: view.selectedClause, placement: placement,
+        Self.compositionPanel.show(guide: guide, list: candidates, converting: view.converting, clause: view.selectedClause, placement: placement,
                    aboveWindowLevel: client.windowLevel())
     }
 
