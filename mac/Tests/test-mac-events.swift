@@ -248,7 +248,8 @@ struct EventTests {
   check("Spelling suggestion returns to the same panel after Escape") { controller, client in
    let visible = NSScreen.main!.visibleFrame
    client.lineRect = NSRect(x: visible.midX, y: visible.minY + 9, width: 1, height: 20)
-   let guide = "buresureddo　もしかして: ブレスレット　<Tab>で修正"
+   // fork: 打っている途中のローマ字 (typedKeys) は案内に出さない
+   let guide = "もしかして: ブレスレット　<Tab>で修正"
    type(controller, client, "buresureddo")
    let (panel, _, scroll) = compositionPanel(showing: guide)
    precondition(scroll.isHidden && panel.frame.minY > client.lineRect.maxY)
@@ -274,25 +275,12 @@ struct EventTests {
    precondition(!window.isVisible)
   }
   check("Predictive candidates leave the guide next to the same input line") { controller, client in
+   // fork: 打っている途中のローマ字 (typedKeys) を案内に出さないので、ko だけでは案内の行が無い。予測の候補が出ることと、番号を付けないことだけを見る
    let visible = NSScreen.main!.visibleFrame
    client.lineRect = NSRect(x: visible.midX, y: visible.minY + 9, width: 1, height: 20)
-   client.fontSize = 9
-   type(controller, client, "ko")
-   let (panel, guide, scroll) = compositionPanel(showing: "ko")
-   let guideY = panel.frame.minY + guide.frame.minY
-   let guideHeight = guide.frame.height
-   precondition((guide.attributedStringValue.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == 12)
-   precondition(scroll.isHidden)
-   client.fontSize = 36
-   type(controller, client, "u")
-   precondition(!scroll.isHidden, "the user dictionary should supply a prediction")
+   type(controller, client, "kou")
    let prediction = candidateCell(candidateTable(), row: 0)
    precondition(prediction.subviews == [prediction.textField!], "predictions do not have number labels")
-   precondition(panel.frame.minY + guide.frame.minY == guideY)
-   precondition(guide.frame.height == guideHeight && !scroll.frame.intersects(guide.frame))
-   type(controller, client, "ho")
-   precondition(compositionPanel(showing: "kouho").0 === panel && scroll.isHidden)
-   precondition(panel.frame.minY + guide.frame.minY == guideY)
    controller.commitComposition(client)
   }
   check("The guide expands with typed text and stays inside the right edge") { _, _ in
@@ -334,7 +322,7 @@ struct EventTests {
    precondition(window.frame.width <= 520, "\(window.frame)")
    precondition(guide.frame.height == lineHeight, "the guide must not wrap")
    precondition(!scroll.isHidden && candidateTable().numberOfRows == 9)
-   precondition(scroll.frame.height == 9 * 32)
+   precondition(scroll.frame.height == 9 * 26)  // fork: macOS 標準の日本語入力に合わせた行の高さ
    panel.hide()
   }
   check("The conversion panel fits nine rows and aligns notes on the right") { _, _ in

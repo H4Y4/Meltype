@@ -40,6 +40,7 @@ def main():
             'NativeCore.swift', 'InputController.swift', 'KeyMapping.swift', 'MacUserDictionary.swift',
             'ModeShortcuts.swift', 'ModeIndicator.swift', 'ModeServices.swift', 'InputSourceRegistration.swift',
             'ImportDialogPresentation.swift', 'CompositionPanel.swift',
+            'MeaningPanel.swift', 'SecureInputSourceRestore.swift', 'ZenzaiLabel.swift',
         ]
         subprocess.run(['xcrun', 'swiftc', '-swift-version', '5',
                         str(repo / 'mac/Tests/test-mac-events.swift'),

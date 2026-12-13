@@ -22,7 +22,7 @@ using Input = Mozc.Commands.Input;
 /// </summary>
 /// <param name="serverPath">mozc_server の実行ファイル。</param>
 /// <param name="profileDirectory">Mozc のプロファイル (ユーザー辞書と IPC のキーのファイルを置く)。</param>
-internal sealed class MozcServer(string serverPath, string profileDirectory) : IMozcEngine
+internal sealed partial class MozcServer(string serverPath, string profileDirectory) : IMozcEngine
 {
     // 1 回のやり取り
     private const int TimeoutMs = 1500;
@@ -367,8 +367,8 @@ internal sealed class MozcServer(string serverPath, string profileDirectory) : I
         return new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(fd, ownsHandle: true), FileAccess.Read);
     }
 
-    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "open", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Ansi)]
-    private static extern int UnixOpen([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path, int flags);
+    [System.Runtime.InteropServices.LibraryImport("libc", EntryPoint = "open", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf8)]
+    private static partial int UnixOpen(string path, int flags);
 
     // 動いているプロセスの実行ファイル (シンボリックリンクを解決したもの)。終わっている・読めなければ null
     private static string? ServerPath(uint processId)

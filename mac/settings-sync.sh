@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 H4Y4
+# Copyright (C) 2026 Meltype Contributors
 #
 # フォーク用: Meltype の設定・辞書・定型文を、GitHub の private リポジトリを通して別の Mac に持っていく。
 #   bash mac/settings-sync.sh push   この Mac のものをリポジトリに上げる (リポジトリが無ければ private で作る)

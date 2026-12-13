@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 H4Y4
+// Copyright (C) 2026 Meltype Contributors
 
 using System.Text;
 using Meltype.Detection;
