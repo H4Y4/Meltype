@@ -1910,6 +1910,9 @@ public static class ImeContractTests
         front.Settings.ControlKeys = ControlKeyLayout.Mac;
         keys = Capture(front.Key('a')).GetProperty("ctrlKeysWhileComposing").EnumerateArray().Select(k => (k.GetProperty("vk").GetInt32(), k.GetProperty("modifiers").GetInt32())).ToList();
         Assert.True(keys.Contains(('J', 2)) && keys.Contains(('E', 2)), "macOS 風の割り当て\n" + front.Trace);
+        // fork: Ctrl+; ・Ctrl+: ・Ctrl+' (ローマ字) も変換ボックスで使う。載せないと Meltype IME が確定してアプリへ送り、Google ドキュメントで効かなかった。
+        // どのキーが ; : ' かは配列で違うので、US・JIS の両方の仮想キーを載せる
+        Assert.True(keys.Contains((0xBA, 2)) && keys.Contains((0xBB, 2)) && keys.Contains((0xDE, 2)), "macOS 風の記号キー\n" + front.Trace);
     }
 
     [Fact]
@@ -1926,6 +1929,12 @@ public static class ImeContractTests
         quote.Settings.ControlKeys = ControlKeyLayout.Mac;
         quote.Type("toukyou");
         Assert.Equal("toukyou", View(quote.Key(0xDE, '\'', ctrl: true)).GetProperty("text").GetString());
+        // 同じ仮想キーでも割り当ての無い記号 (US 配列の 0xBB は =) は、確定して Ctrl とキーをアプリへ通す
+        var equals = new Front();
+        equals.Settings.ControlKeys = ControlKeyLayout.Mac;
+        equals.Type("toukyou");
+        var passedEquals = equals.Key(0xBB, '=', ctrl: true);
+        Assert.True(Commits(passedEquals).GetArrayLength() == 1 && !Consumed(passedEquals), "Ctrl+= は確定してアプリに通す\n" + equals.Trace);
 
         var english = new Front();
         english.Settings.ControlKeys = ControlKeyLayout.Mac;

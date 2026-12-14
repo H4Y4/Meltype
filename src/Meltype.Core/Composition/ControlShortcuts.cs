@@ -155,6 +155,10 @@ internal static class ControlShortcuts
         {
             if ((env.Settings.ControlKeys == Config.ControlKeyLayout.Mac ? MacControlShortcut(vk) : null) is not null || ControlShortcut(vk) is not null) keys.Add(vk);
         }
+        // fork: macOS 風の記号キー (MacControlSymbol の ; : ')。Meltype IME はこの一覧に無い Ctrl のキーを、確定してアプリへ送るので、
+        // 載せないと Ctrl+; が本体に届かない。どのキーが ; : ' かは配列で違う (US は ; が 0xBA・' が 0xDE、JIS は ; が 0xBB・: が 0xBA) ので、3 つとも載せる。
+        // 割り当ての無い記号 (US の =・JIS の ^) は、Translate が確定してアプリへ送るので、載せないときと同じになる
+        if (env.Settings.ControlKeys == Config.ControlKeyLayout.Mac) keys.UnionWith([VirtualKeys.Oem1, VirtualKeys.OemPlus, VirtualKeys.Oem7]);
         return [.. keys.Order()];
     }
 
