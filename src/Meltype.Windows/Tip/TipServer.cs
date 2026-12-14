@@ -531,6 +531,8 @@ internal sealed class TipServer : IDisposable
         {
             pipe.Dispose();
             Interlocked.Decrement(ref _connections);
+            // 入力中のままアプリが終わっても、入力中を残さない
+            ComposingSignal.Update(host, false);
             if (host.Host.SessionCount > 0 && !_stop.IsCancellationRequested)
             {
                 try { await InvokeAsync(() => { host.Host.CloseAll(); return ""; }).ConfigureAwait(false); } catch { }
@@ -570,6 +572,7 @@ internal sealed class TipServer : IDisposable
         var e = request.Event;
         if (e.Field is { } field) e = e with { Field = connection.WithFacts(field) };
         var output = connection.Host.Handle(e);
+        ComposingSignal.Update(connection, connection.Host.IsComposing);
         if (request.Thread != 0) _captures[request.Thread] = output.State.HandlesInput ? output.State.Capture : null;
         if (output.State.HandlesInput && connection.Process is { } process) Greet(process);
         // 入力欄に入った知らせに DLL が位置を付けられなかったら、表示しない (常駐側でキャレットも探さない)。

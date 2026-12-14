@@ -61,6 +61,9 @@ public sealed class ImeHost
 
     public int SessionCount => _sessions.Count;
 
+    /// <summary>受け持つ入力欄のどれかで入力中 (変換ボックスに文字がある) か。</summary>
+    public bool IsComposing => _sessions.Values.Any(ImeSession.IsComposing);
+
     /// <summary>JSON の出来事を処理する。読めない・版が違う出来事には、何も受け持たない応答を返す。</summary>
     public string Handle(string json) => (Parse(json) is { } e ? Handle(e) : Inactive()).ToJson();
 

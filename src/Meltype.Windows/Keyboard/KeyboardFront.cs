@@ -296,6 +296,7 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
                 Log.Error($"Meltype キーボードで例外が起きたので入力をリセットしました: {ex}");
                 _host.CloseAll();
                 _composing = false;
+                ComposingSignal.Update(this, false);
                 _composition.Hide();
                 ReplayQueued();
             }
@@ -391,6 +392,7 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
             if (output.Result.View is { } view) _composition.Show(view);
             else _composition.Hide();
             _composing = output.Result.View is not null;
+            ComposingSignal.Update(this, _composing);
         }
         if (output.State.ModeIndicatorMs > 0) _composition.ShowMode(output.State.LanguageMode == ImeLanguageMode.Japanese, output.State.ModeIndicatorMs);
         if (output.State.LanguageMode != wasMode) ModeChanged?.Invoke();
