@@ -271,4 +271,47 @@ public static class ClauseResizeTests
         Assert.Equal("このほ|てl|でやる", string.Join("|", k.Host.View!.Clauses!));
         Assert.True(!converter.Converted.Any(c => c.Hiragana == "ほてl"), string.Join(",", converter.Converted));
     }
+
+    [Fact]
+    public static void ReadingSplitIntoNumberAndCounter_OffersTheWholeReadingWords()
+    {
+        // Mozc は数の読みで始まる語 (にじ → 虹、さんけん → 散見) を、数と助数詞 (二|時・三|件) に分け、分けた文節の候補に読み全体の語が無い。
+        // 本物の Mozc の文節の分け方と、読み全体を 1 つの文節にした候補
+        using var mozc = new MozcConverter(new FakeMozc(
+            (_, reading) => reading switch
+            {
+                "にじ" => "に\x1f二\x1fに\x1eじ\x1f時\x1f字",
+                "にじをみた" => "に\x1f二\x1fに\x1eじを\x1f時を\x1eみた\x1f見た",
+                "にいく" => "に\x1fに\x1eいく\x1f行く",
+                _ => reading + '\x1f' + reading,
+            },
+            whole: reading => reading switch { "にじ" => "二時\x1f虹\x1f二次", "にいく" => "煮行く", _ => null }));
+
+        // 数と後ろの 1 文節だけなら 1 つの文節にまとめ、最初の候補は 二時 のまま、候補に 虹 も出す
+        Keyboard Typed(string keys)
+        {
+            // 候補の一覧は、アプリと同じく Mozc に頼む (MeltypeRuntime)
+            var keyboard = new Keyboard(converter: new HybridConverter(mozc), moreCandidates: reading => mozc.Candidates(reading, Deadline.Unbounded));
+            keyboard.Type(keys);
+            return keyboard;
+        }
+
+        var k = Typed("niji ");
+        Assert.Equal("二時", string.Join("|", k.Host.View!.Clauses!));
+        // 変換エンジンの候補の一覧は、候補を切り替え始めたときに足す
+        k.Press(VirtualKeys.Space);
+        Assert.True(k.Host.View!.Candidates.Contains("虹"), string.Join(",", k.Host.View.Candidates));
+
+        // 文が続くとまとめない。数の文節を読み全体に伸ばせば、読み全体の語を選べる (伸ばしても つなげた 二時 しか出なかった)
+        var sentence = Typed("nijiwomita ");
+        Assert.Equal(3, sentence.Host.View!.Clauses!.Count);
+        ShiftArrow(sentence, VirtualKeys.Right);
+        Assert.Equal("二時", sentence.Host.View!.Clauses![0]);
+        sentence.Press(VirtualKeys.Space);
+        Assert.True(sentence.Host.View!.Candidates.Contains("虹"), string.Join(",", sentence.Host.View.Candidates));
+
+        // 助詞の に (数でない文節) はまとめない
+        var particle = Typed("niiku ");
+        Assert.Equal("に|行く", string.Join("|", particle.Host.View!.Clauses!));
+    }
 }

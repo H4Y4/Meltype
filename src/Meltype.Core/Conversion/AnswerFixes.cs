@@ -22,7 +22,9 @@ internal static class AnswerFixes
     public static IReadOnlyList<FixedAnswer> Fix(IReadOnlyList<ConversionClause> parts, string kana, string before, AnswerContext context)
     {
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
-        if (parts.Count > 1 && context.IsListedReading(kana))
+        // 数と後ろの 1 文節だけの読み (にじ → 二|時、さんけん → 三|件) も 1 つの文節にする。Mozc は数の読みで始まる語 (虹・散見) を数と助数詞に分け、
+        // 分けた文節の候補には読み全体の語が無い。最初の候補は数と助数詞 (二時) のまま、候補に読み全体の語を出す (IKanjiConverter.Candidates)
+        if (parts.Count > 1 && (context.IsListedReading(kana) || IsNumberAndOne(parts)))
         {
             // 注記は候補全体の出典を示すので、すべての文節が Zenzai の答えのときに引き継ぐ。
             parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)), Zenzai: parts.All(p => p.Zenzai))];
@@ -121,6 +123,13 @@ internal static class AnswerFixes
         }
         return joined;
     }
+
+    // かなで打った数 (二・3) と、後ろの 1 文節だけか。数字を打った (2じ) なら数のつもりなので当てない
+    private static bool IsNumberAndOne(IReadOnlyList<ConversionClause> parts) =>
+        parts is [var number, _] && number.Reading.All(KanaChars.IsHiragana) && number.Text.Length > 0 && number.Text.All(c => NumberChars.Contains(c) || char.IsDigit(c));
+
+    // 漢数字 (Mozc・Zenzai が数の読みの文節に出す字)
+    private static readonly HashSet<char> NumberChars = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万'];
 
     // 助詞だけの文節の読み (ワークアラウンド (Mozc の誤変換) で、かなに戻す読み)
     private static readonly HashSet<string> MozcParticles = ["は", "が", "を", "に", "で", "と", "も", "へ", "の", "や", "か", "から", "まで", "より"];

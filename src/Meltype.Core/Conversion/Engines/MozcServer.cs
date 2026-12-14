@@ -92,13 +92,36 @@ internal sealed partial class MozcServer(string serverPath, string profileDirect
             for (var i = 0; i < segments.Count; i++)
             {
                 if (i > 0) output = session.Key(KeyEvent.Types.SpecialKey.Right);
-                var value = segments[i].Value;
-                var words = (output.AllCandidateWords?.Candidates ?? []).Where(w => w.Annotation?.Description != CommandCandidateDescription).ToList();
-                var userWord = words.Any(w => w.Value == value && w.Attributes.Contains(CandidateAttribute.UserDictionary));
-                clauses.Add((readings[i], words.Select(w => w.Value).Prepend(value).Where(c => c.Length > 0).Distinct().ToList(), userWord));
+                var (candidates, userWord) = FocusedCandidates(output, segments[i].Value);
+                clauses.Add((readings[i], candidates, userWord));
             }
             return clauses;
         });
+    }
+
+    public IReadOnlyList<string>? WholeCandidates(string reading)
+    {
+        if (!IsConvertible(reading)) return [];
+        return WithSession<IReadOnlyList<string>>(session =>
+        {
+            session.Command(new SessionCommand { Type = SessionCommand.Types.CommandType.TurnOnIme, CompositionMode = CompositionMode.Hiragana });
+            var compose = new SessionCommand { Type = SessionCommand.Types.CommandType.UpdateComposition };
+            compose.CompositionEvents.Add(new SessionCommand.Types.CompositionEvent { CompositionString = reading });
+            session.Command(compose);
+            var output = session.Key(KeyEvent.Types.SpecialKey.Space);
+            // 最初の文節を、読みの終わりまで 1 字ずつ伸ばす (Shift+→ は Mozc のどのキー配置でも SegmentWidthExpand)。伸ばせなくなっても読みの長さで止める
+            for (var i = 0; i < reading.Length && output.Preedit?.Segment.Count > 1; i++) output = session.Key(KeyEvent.Types.SpecialKey.Right, shift: true);
+            if (output.Preedit?.Segment is not [var whole] || whole.Key.Length != reading.Length) return [];
+            return FocusedCandidates(output, whole.Value).Candidates;
+        });
+    }
+
+    // 選んでいる文節の候補 (多い順。先頭は文節の今の文字) と、今の文字がユーザー辞書の語を含むか
+    private static (IReadOnlyList<string> Candidates, bool UserWord) FocusedCandidates(Output output, string value)
+    {
+        var words = (output.AllCandidateWords?.Candidates ?? []).Where(w => w.Annotation?.Description != CommandCandidateDescription).ToList();
+        var userWord = words.Any(w => w.Value == value && w.Attributes.Contains(CandidateAttribute.UserDictionary));
+        return (words.Select(w => w.Value).Prepend(value).Where(c => c.Length > 0).Distinct().ToList(), userWord);
     }
 
     /// <summary>
@@ -199,8 +222,12 @@ internal sealed partial class MozcServer(string serverPath, string profileDirect
         public Output Command(SessionCommand command, string? context = null) =>
             Send(new Input { Type = Input.Types.CommandType.SendCommand, Command = command }, context);
 
-        public Output Key(KeyEvent.Types.SpecialKey key, string? context = null) =>
-            Send(new Input { Type = Input.Types.CommandType.SendKey, Key = new KeyEvent { SpecialKey = key } }, context);
+        public Output Key(KeyEvent.Types.SpecialKey key, string? context = null, bool shift = false)
+        {
+            var keyEvent = new KeyEvent { SpecialKey = key };
+            if (shift) keyEvent.ModifierKeys.Add(KeyEvent.Types.ModifierKey.Shift);
+            return Send(new Input { Type = Input.Types.CommandType.SendKey, Key = keyEvent }, context);
+        }
 
         private Output Send(Input input, string? precedingText)
         {

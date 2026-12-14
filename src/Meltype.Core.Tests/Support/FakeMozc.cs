@@ -12,7 +12,9 @@ namespace Meltype.Tests;
 /// </summary>
 /// <param name="readingOf">逆変換 (R) の答え。null なら 漢字 だけ読める。</param>
 /// <param name="starting">起動するたびに、これが Set されるまで待つ (起動を待たずに変換するかのテスト用)。null なら待たない。</param>
-internal sealed class FakeMozc(Func<string, string, string?> convert, Func<string, string?>? readingOf = null, ManualResetEventSlim? starting = null) : LineMozcEngine
+/// <param name="whole">読み全体を 1 つの文節にした変換 (W) の答え (候補を US でつないだもの)。null なら変換できない (空行)。</param>
+internal sealed class FakeMozc(Func<string, string, string?> convert, Func<string, string?>? readingOf = null, ManualResetEventSlim? starting = null,
+    Func<string, string?>? whole = null) : LineMozcEngine
 {
     private bool _running;
 
@@ -48,6 +50,7 @@ internal sealed class FakeMozc(Func<string, string, string?> convert, Func<strin
         var answer = fields[0] switch
         {
             "C" => convert(fields[1], fields[2]),
+            "W" => whole is not null ? whole(fields[1]) : "",
             "R" => readingOf is not null ? readingOf(fields[1]) : fields[1] == "漢字" ? "かんじ" : "",
             _ => "OK",
         };

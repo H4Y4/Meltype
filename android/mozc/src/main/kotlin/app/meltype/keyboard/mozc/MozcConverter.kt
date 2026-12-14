@@ -45,6 +45,19 @@ class MozcConverter internal constructor(
             }
         }
 
+    override fun wholeCandidates(reading: String): List<String>? =
+        if (!isConvertible(reading)) emptyList() else withSession(reading, null) { session ->
+            session.compose()
+            var output = session.startConversion()
+            // 最初の文節を、読みの終わりまで 1 字ずつ伸ばす (Shift+→ は Mozc のどのキー配置でも SegmentWidthExpand)。伸ばせなくなっても読みの長さで止める
+            // (デスクトップの Core の MozcServer と同じ)
+            var steps = 0
+            while (output.preedit.segmentCount > 1 && steps++ < reading.length) output = session.widenClause()
+            val whole = output.preedit.segmentList.singleOrNull()?.takeIf { it.key.length == reading.length }
+                ?: return@withSession emptyList()
+            (listOf(whole.value) + output.allCandidateWords.candidatesList.map { it.value }).filter { it.isNotEmpty() }.distinct()
+        }
+
     /**
      * 半角の数字は 1 字ずつ読む (2026年 → にぜろにろくねん) ので、全角にして渡し (２０２６年 → ２０２６ねん)、読みの数字は半角に戻す
      * (デスクトップの Core の MozcServer と同じ)。
@@ -162,13 +175,18 @@ class MozcConverter internal constructor(
         /** 次の文節に移る。返るものに、その文節の候補が入っている。 */
         fun focusNextClause() = key(KeyEvent.SpecialKey.RIGHT, withContext = false)
 
+        /** 選んでいる文節を 1 字伸ばす (Shift+→)。返るものに、伸ばした文節の候補が入っている。 */
+        fun widenClause() = key(KeyEvent.SpecialKey.RIGHT, withContext = false, shift = true)
+
         private fun command(withContext: Boolean, build: SessionCommand.Builder.() -> Unit) = send {
             setType(Input.CommandType.SEND_COMMAND).setCommand(SessionCommand.newBuilder().apply(build))
             if (withContext) addContext()
         }
 
-        private fun key(key: KeyEvent.SpecialKey, withContext: Boolean) = send {
-            setType(Input.CommandType.SEND_KEY).setKey(KeyEvent.newBuilder().setSpecialKey(key))
+        private fun key(key: KeyEvent.SpecialKey, withContext: Boolean, shift: Boolean = false) = send {
+            val event = KeyEvent.newBuilder().setSpecialKey(key)
+            if (shift) event.addModifierKeys(KeyEvent.ModifierKey.SHIFT)
+            setType(Input.CommandType.SEND_KEY).setKey(event)
             if (withContext) addContext()
         }
 

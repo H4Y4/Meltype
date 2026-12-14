@@ -9,6 +9,8 @@ namespace Meltype.Conversion.Engines;
 /// C&lt;TAB&gt;前の文字列&lt;TAB&gt;読み
 ///     変換。文節ごとに「読み&lt;US&gt;候補1&lt;US&gt;候補2…」を &lt;RS&gt; でつないで返す (US = 0x1F, RS = 0x1E)。変換できなければ空行。
 ///     最初の候補がユーザー辞書の語を含むなら、その候補の頭に &lt;GS&gt; (0x1D) を付ける。
+/// W&lt;TAB&gt;読み
+///     読み全体を 1 つの文節にした変換。候補を &lt;US&gt; でつないで返す。変換できなければ空行。
 /// R&lt;TAB&gt;文字列
 ///     逆変換。文字列の読み (ひらがな) を返す。逆変換できなければ空行。
 /// D&lt;TAB&gt;読み1&lt;US&gt;語1&lt;US&gt;品詞1&lt;RS&gt;読み2&lt;US&gt;語2&lt;US&gt;品詞2…
@@ -47,6 +49,9 @@ public abstract class LineMozcEngine : IMozcEngine
         : line.Length == 0 ? []
         : line.Split(RecordSeparator).Select(record => record.Split(UnitSeparator)).Select(fields =>
             (fields[0], (IReadOnlyList<string>)fields.Skip(1).Select(c => c.TrimStart(UserDictionaryMark)).ToList(), fields.Length > 1 && fields[1].StartsWith(UserDictionaryMark))).ToList();
+
+    public IReadOnlyList<string>? WholeCandidates(string reading) =>
+        Send($"W\t{Field(reading)}") is not { } line ? null : line.Length == 0 ? [] : line.Split(UnitSeparator);
 
     public string? Reading(string text) => Send($"R\t{Field(text)}");
 

@@ -65,6 +65,10 @@
 悪	CLASS NOUN	READING わる
 °	CLASS SYMBOL	READING どすう
 度数	CLASS NOUN	READING どすう
+# Mozc は にじょう だけを打つと に|条 に区切る (mozc.txt の 二乗 は、後ろに語が続くときしか効かない)。
+# 読み全体を 1 つの文節にして、二乗・2乗 を選べるようにする
+二乗	CLASS NOUN	READING にじょう
+2乗	CLASS NOUN	READING にじょう
 
 # 歯車の各部と歯厚の測定 (表記は小原歯車工業「歯車技術資料」の「歯形及び寸法」「歯車の歯厚」で確認)
 # https://khkgears.co.jp/gear_technology/basic_guide/khk353_2/

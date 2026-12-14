@@ -45,6 +45,8 @@ internal class CoreMozcCallbacks(
                     }
                     ?: segments?.let { "" }
             }
+            // 読み全体を 1 つの文節にした候補。変換できない読みは空行
+            "W" -> converter.wholeCandidates(fields[1])?.joinToString(UNIT)
             "R" -> converter.reading(fields[1]) ?: ""
             "D" -> {
                 val words = fields[1].split(RECORD).filter { it.isNotEmpty() }.map { record ->

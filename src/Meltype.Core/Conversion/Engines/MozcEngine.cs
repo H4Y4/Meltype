@@ -22,6 +22,12 @@ public interface IMozcEngine : IDisposable
     /// </summary>
     IReadOnlyList<(string Reading, IReadOnlyList<string> Candidates, bool UserWord)>? Convert(string context, string reading);
 
+    /// <summary>
+    /// 読み全体を 1 つの文節にした候補 (多い順)。<see cref="Convert"/> が文節に分ける読み (にじ → 二|時) の、読み全体の語 (虹) を出す。
+    /// 変換できない読みは空、答えなければ null。
+    /// </summary>
+    IReadOnlyList<string>? WholeCandidates(string reading);
+
     /// <summary>漢字かな混じりの文字列の読み (ひらがな)。読めなければ空、答えなければ null。</summary>
     string? Reading(string text);
 

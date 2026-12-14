@@ -15,6 +15,8 @@ data class MozcWord(val reading: String, val word: String, val pos: String)
 interface MozcBackend {
     /** 文節に区切った変換。変換できない読みは空のリスト、失敗 (時間切れ・Mozc を使えない) は null。 */
     fun convert(reading: String, context: String?): List<MozcSegment>?
+    /** 読み全体を 1 つの文節にした候補 (にじ → 二時 虹 二次)。変換できない読みは空のリスト、失敗は null。 */
+    fun wholeCandidates(reading: String): List<String>?
     /** 漢字かな混じりの [text] の読み (逆変換)。できなければ null。 */
     fun reading(text: String): String?
     /** ユーザー辞書を [words] で入れ替える。入れ替えて変換に使えるようになったら true。 */
