@@ -82,19 +82,21 @@ bash mac/update.sh
 - 同梱の Mac 用の入力のチェック
 - Meltype を入力ソースに選び直す
 
-## 設定を別の Mac に持っていく (フォーク用)
+## 設定を別の Mac・Windows に持っていく (フォーク用)
 
-設定・ユーザー辞書・定型文・`dictionaries/` を、GitHub の private リポジトリを通して別の Mac に運びます。[GitHub CLI](https://cli.github.com/) を入れて `gh auth login` でログインしておきます。
+設定・ユーザー辞書・定型文・`dictionaries/` を、GitHub の private リポジトリを通して別の Mac や Windows に運びます。設定はどの OS も同じ形なので、Mac と Windows の間でも運べます。[GitHub CLI](https://cli.github.com/) を入れて `gh auth login` でログインしておきます。Windows では Git for Windows の Git Bash で実行します。
 
 ```bash
-bash mac/settings-sync.sh push   # 持っていく元の Mac で。リポジトリが無ければ private で作る
-bash mac/settings-sync.sh pull   # 持ってくる先の Mac で
+bash mac/settings-sync.sh push   # 持っていく元の PC で。リポジトリが無ければ private で作る
+bash mac/settings-sync.sh pull   # 持ってくる先の PC で
 ```
 
 - リポジトリは既定で `<gh のログイン名>/meltype-settings` です。環境変数 `MELTYPE_SETTINGS_REPO` で、ほかの git の URL やパスにできます
-- `pull` は、運ぶものを元の Mac と同じにします (元の Mac に無いファイルは消す)。前のファイルは、データフォルダーの `before-sync/` の中の、日時で始まる名前のフォルダーに残します
-- 学習データ (`conversions.json`・`languages.json`・`phrases.txt` など) は打った内容の履歴なので運びません。`state.json`・`keycount.json` は Mac ごとの状態なので運びません
-- 設定・ユーザー辞書・`dictionaries/` の `.plist` (macOS の「ユーザ辞書」) はすぐ使われます。`dictionaries/` のほかの辞書・ローマ字の表は、Meltype を起動し直すと使われます (変わったときは `pull` が案内します)
+- `pull` は、運ぶものを元の PC と同じにします (元の PC に無いファイルは消す)。前のファイルは、データフォルダーの `before-sync/` の中の、日時で始まる名前のフォルダーに残します
+- ログの設定 (「ファイルにログを書く」と「ログに入力した文字を残す」) は、`pull` してもその PC の値のままにします
+- 学習データ (`conversions.json`・`languages.json`・`phrases.txt` など) は打った内容の履歴なので運びません。`state.json`・`keycount.json` は PC ごとの状態なので運びません
+- Mac では、設定・ユーザー辞書・`dictionaries/` の `.plist` (macOS の「ユーザ辞書」) はすぐ使われます。`dictionaries/` のほかの辞書・ローマ字の表は、Meltype を起動し直すと使われます (変わったときは `pull` が案内します)
+- Windows では、設定は数秒で使われます。ユーザー辞書・定型文・`dictionaries/` の辞書 (`.plist` も) は、Meltype を起動し直すと使われます
 
 ## 動作の確認とログ
 
