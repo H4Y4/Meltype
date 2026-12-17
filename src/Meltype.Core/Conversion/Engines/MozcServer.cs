@@ -73,11 +73,8 @@ internal sealed partial class MozcServer(string serverPath, string profileDirect
     private string KeyFile => Path.Combine(profileDirectory, OperatingSystem.IsWindows() ? "session.ipc" : ".session.ipc");
 
     /// <summary>
-    /// 起動した mozc_server が終わっていたら、送る前に起動し直す。終わった mozc_server に送ると、Windows は名前付きパイプが無いあいだ
-    /// TimeoutMs だけ待ってから失敗し、その変換を失う (打ってもかなのまま・候補が出ない)。
-    /// ワークアラウンド: 今の同梱の mozc_server は、Windows で起動から約 3 分ごとに異常終了する。Mozc の見張りのスレッド (session_watch_dog.cc) が
-    /// 自分に送る Cleanup を、Mozc を入れた場所 (Program Files) の mozc_server でないとして接続を断り (ipc_path_manager.cc の IsValidServer)、
-    /// LOG(FATAL) で終わるため。
+    /// 起動した mozc_server が終わっていたら (異常終了した・利用者が終わらせた)、送る前に起動し直す。終わった mozc_server に送ると、
+    /// Windows は名前付きパイプが無いあいだ TimeoutMs だけ待ってから失敗し、その変換を失う (打ってもかなのまま・候補が出ない)。
     /// </summary>
     public bool Start()
     {

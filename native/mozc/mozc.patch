@@ -166,3 +166,22 @@ index 1fa9e25..98ee53c 100644
  
 -#endif  // __linux__
 +#endif  // __linux__ || __APPLE__
+diff --git a/src/session/session_server.cc b/src/session/session_server.cc
+index 8a50a0b..c445acc 100644
+--- a/src/session/session_server.cc
++++ b/src/session/session_server.cc
+@@ -69,8 +69,12 @@ SessionServer::SessionServer()
+     : IPCServer(kSessionName, kNumConnections, kTimeOut),
+       session_handler_(
+           std::make_unique<SessionHandler>(EngineFactory::Create().value())) {
+-  // start session watch dog timer
+-  session_handler_->StartWatchDog();
++  // Meltype: do not start the session watch dog. Its Cleanup command checks
++  // that the server is the one in Mozc's install location (Program Files,
++  // /usr/lib/mozc), which Meltype's bundled server is not, so the check fails
++  // and the watch dog ends the server with LOG(FATAL) about 3 minutes after
++  // it starts. Meltype deletes its own sessions and does not let Mozc learn,
++  // so nothing is left for Cleanup to do.
+ 
+   // Send a notification event to the UI.
+   NamedEventNotifier notifier(kEventName);

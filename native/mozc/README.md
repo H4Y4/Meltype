@@ -22,12 +22,13 @@ Android では同じプロセス内の Mozc を JNI 経由で使い、1 行の�
 
 ## パッチ
 
-`mozc.patch` は、利用者が別に入れた Mozc (OSS 版) とプロファイル・IPC を共有しないためのものです。変換の手順は Core (`src/Meltype.Core/Conversion/Engines/MozcServer.cs`) が Mozc の命令で組み立て、パッチには入れません。
+`mozc.patch` は、利用者が別に入れた Mozc (OSS 版) とプロファイル・IPC を共有しないためと、Mozc を入れた場所の外で動かしても落ちないためのものです。変換の手順は Core (`src/Meltype.Core/Conversion/Engines/MozcServer.cs`) が Mozc の命令で組み立て、パッチには入れません。
 
 | 箇所 | 消すとどうなるか | パッチを使わない方法 |
 | --- | --- | --- |
 | `base/system_util.cc`: プロファイルの場所を環境変数 `MELTYPE_MOZC_PROFILE` で受け取る | Windows のプロファイルは `%LOCALAPPDATA%` 系の `Mozc` に固定で、利用者の Mozc の `user_dictionary.db` を Meltype の語で上書きする | Linux は `HOME`・`XDG_CONFIG_HOME`、macOS は `CFFIXED_USER_HOME` (確かめていない) で分けられる。Windows には無い |
 | `ipc/ipc_path_manager.cc`: Windows の IPC のキーにプロファイルの場所を混ぜる | Windows のキーは利用者の SID だけから作られ、名前付きパイプの名前が利用者の Mozc と同じになる | 無い |
+| `session/session_server.cc`: 見張りのスレッド (`session_watch_dog.cc`) を起動しない | 見張りのスレッドは 3 分ごとに自分の mozc_server に Cleanup を送るが、Mozc を入れた場所 (Windows は Program Files、Linux は `/usr/lib/mozc`) の mozc_server でないとして接続を断られ (`ipc/ipc_path_manager.cc` の `IsValidServer`)、mozc_server を `LOG(FATAL)` で終わらせる。落ちた後の最初の変換は失敗し、その語は候補が出ない。Meltype はセッションを自分で消し、Mozc に学習させないので、Cleanup の仕事は無い | 無い (Bazel の設定 `enable_session_watchdog` はデスクトップの OS でいつも有効) |
 | `ipc/*`: macOS も Unix ソケット (`unix_ipc.cc`) で IPC する | macOS の Mozc は launchd に登録した Mach port (名前は `org.mozc.inputmethod.Japanese.Converter.session` に固定) を使う | launchd に `MachServices` を登録し、Core から Mach の IPC (`mach_msg`) を呼ぶ |
 
 Google 日本語入力は名前 (`googlejapaneseinput.`・`com.google…`) が違うので、パッチが無くても共有しません。
