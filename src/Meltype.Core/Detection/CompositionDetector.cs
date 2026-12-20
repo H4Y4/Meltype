@@ -27,13 +27,13 @@ internal sealed class CompositionDetector
     /// <summary>日英の区切りのラティス。</summary>
     internal ReadingLattice Lattice { get; }
 
-    public static CompositionDetector CreateDefault(string? userDictionaryDirectory = null, Config.RomajiTable romajiTable = Config.RomajiTable.Standard) =>
-        CreateDefault(userDictionaryDirectory, LinkWeights.Default, romajiTable);
+    public static CompositionDetector CreateDefault(string? userDictionaryDirectory = null, Config.RomajiTable romajiTable = Config.RomajiTable.Standard, bool requireDoubleN = false) =>
+        CreateDefault(userDictionaryDirectory, LinkWeights.Default, romajiTable, requireDoubleN);
 
     /// <summary>辺をつなぐ重みを変えて作る (重みを探す道具 --tune-weights が使う)。</summary>
-    internal static CompositionDetector CreateDefault(string? userDictionaryDirectory, LinkWeights weights, Config.RomajiTable romajiTable = Config.RomajiTable.Standard)
+    internal static CompositionDetector CreateDefault(string? userDictionaryDirectory, LinkWeights weights, Config.RomajiTable romajiTable = Config.RomajiTable.Standard, bool requireDoubleN = false)
     {
-        var romaji = RomajiDetector.CreateDefault(userDictionaryDirectory, romajiTable);
+        var romaji = RomajiDetector.CreateDefault(userDictionaryDirectory, romajiTable, requireDoubleN);
         var japaneseWords = DictionarySource.Load("japanese.txt", userDictionaryDirectory).ToList();
         var proper = ProperNouns.Load(userDictionaryDirectory);
         var english = new EnglishDetector(DictionarySource.Load("english.txt", userDictionaryDirectory).Concat(proper.LowercaseWords));

@@ -125,20 +125,29 @@ internal sealed class RomajiDetector
     }
 
     /// <param name="custom">ユーザーの綴り → かな (英小文字だけの綴り)。null なら組み込みの表だけ。</param>
-    public RomajiDetector(IReadOnlyDictionary<string, string>? custom)
+    /// <param name="requireDoubleN">true なら、ん は nn (と xn) でしか打てない (<see cref="RequireDoubleN"/>)。</param>
+    public RomajiDetector(IReadOnlyDictionary<string, string>? custom, bool requireDoubleN = false)
     {
         if (custom is { Count: > 0 }) _custom = new SpellingTrie(custom);
+        RequireDoubleN = requireDoubleN;
     }
+
+    /// <summary>
+    /// true なら、ん は nn (と xn) でしか打てない。n の次が子音でも ん にせず、語末の n も ん にしない
+    /// (kanji は かnじ、kannji が かんじ)。既定は false (Microsoft IME と同じ。n + 子音・語末の n も ん)。
+    /// 辞書の綴りの一覧 (<see cref="SpellingVariants"/>) は作るときに読むので、作るときに決める。
+    /// </summary>
+    public bool RequireDoubleN { get; }
 
     /// <summary>
     /// 設定「ローマ字の表」の組み込みの表 (AZIK など) に、ユーザー辞書のフォルダーの romaji.txt を重ねて作る。
     /// romaji.txt の綴りが組み込みの表より優先する。
     /// </summary>
-    public static RomajiDetector CreateDefault(string? userDictionaryDirectory, Config.RomajiTable table = Config.RomajiTable.Standard)
+    public static RomajiDetector CreateDefault(string? userDictionaryDirectory, Config.RomajiTable table = Config.RomajiTable.Standard, bool requireDoubleN = false)
     {
         var merged = PresetTable(table);
         foreach (var (spelling, kana) in LoadCustomTable(userDictionaryDirectory) ?? []) merged[spelling] = kana;
-        return new(merged);
+        return new(merged, requireDoubleN);
     }
 
     /// <summary>組み込みのローマ字の表 (標準なら空)。</summary>
@@ -223,7 +232,7 @@ internal sealed class RomajiDetector
                 continue;
             }
 
-            if (IsSyllabicN(s, i))
+            if (IsSyllabicN(s, i, RequireDoubleN))
             {
                 // ユーザーの表の綴りの打ちかけ (ngh の ng) なら、「ん」と読まずに続きを待つ (issue #979)。
                 // 組み込みの綴りとして完成している語 (ka など) は待たない。対象は ん・っ だけ。
@@ -264,7 +273,7 @@ internal sealed class RomajiDetector
             }
 
             var rest = s[i..];
-            if (final && rest == "n" && !(i == 0 && strictStart))
+            if (IsFinalSyllabicN(rest, i, final, strictStart))
             {
                 tokens.Add(new RomajiToken(rest, "ん"));
                 break;
@@ -279,8 +288,12 @@ internal sealed class RomajiDetector
         return new RomajiAnalysis(true, tokens.ToArray(), "", null, strongYouon, tsu, sokuon, longVowels);
     }
 
+    /// <summary>確定のとき、語末に残った n を「ん」と読むか (nn でだけ「ん」にする設定なら読まない。語頭の n は strictStart ではじく)。</summary>
+    private bool IsFinalSyllabicN(string rest, int i, bool final, bool strictStart) =>
+        final && !RequireDoubleN && rest == "n" && !(i == 0 && strictStart);
+
     /// <summary>s の i の n が、後ろに y 以外の子音 (n を含む) が続く「ん」か。</summary>
-    private static bool IsSyllabicN(string s, int i) => s[i] == 'n' && i + 1 < s.Length && (s[i + 1] == 'n' || (IsConsonant(s[i + 1]) && s[i + 1] != 'y'));
+    private static bool IsSyllabicN(string s, int i, bool requireDoubleN) => s[i] == 'n' && i + 1 < s.Length && (s[i + 1] == 'n' || (!requireDoubleN && IsConsonant(s[i + 1]) && s[i + 1] != 'y'));
 
     /// <summary>s の i から始まる「ん」の綴りの長さ。nn は、変換ボックスか、後ろが母音・y でないときだけ 2 文字。</summary>
     private static int SyllabicNLength(string s, int i, bool composition) =>
@@ -358,7 +371,7 @@ internal sealed class RomajiDetector
                 return;
             }
             var mark = builder.Length;
-            foreach (var option in OptionsFor(tokens, index))
+            foreach (var option in OptionsFor(tokens, index, RequireDoubleN))
             {
                 builder.Append(option);
                 Walk(index + 1);
@@ -371,7 +384,7 @@ internal sealed class RomajiDetector
         return results;
     }
 
-    private static IEnumerable<string> OptionsFor(IReadOnlyList<RomajiToken> tokens, int index)
+    private static IEnumerable<string> OptionsFor(IReadOnlyList<RomajiToken> tokens, int index, bool requireDoubleN)
     {
         var token = tokens[index];
         var next = index + 1 < tokens.Count ? tokens[index + 1] : (RomajiToken?)null;
@@ -379,6 +392,7 @@ internal sealed class RomajiDetector
         {
             case "ん":
                 yield return "nn";
+                if (requireDoubleN) yield break;
                 if (next is null) yield return "n";
                 if (next is { } n && n.Kana != "っ" && n.Romaji.Length > 0 && IsConsonant(n.Romaji[0]) && n.Romaji[0] is not ('n' or 'y'))
                     yield return "n";

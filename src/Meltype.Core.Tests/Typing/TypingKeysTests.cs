@@ -605,4 +605,33 @@ public static class TypingKeysTests
         text = text.Append('.');
         Assert.Equal("かんg。", TypedText.Of(text, env).AllKana(final: false));
     }
+    [Fact]
+    public static void RequireDoubleN_OnlyNnMakesN()
+    {
+        // 設定「ん は nn でだけ打つ」。ON なら n + 子音・語末の n は ん にならず、nn (と xn) だけが ん。OFF (既定) は今までどおり
+        string Kana(CompositionDetector detector, string keys)
+        {
+            var env = TestSupport.Env(detector);
+            var text = new Conversion.CompositionTextState();
+            foreach (var c in keys) text = text.Append(c);
+            return TypedText.Of(text, env).AllKana(final: true);
+        }
+        var off = CompositionDetector.CreateDefault();
+        var on = CompositionDetector.CreateDefault(requireDoubleN: true);
+        foreach (var (keys, kanaOff, kanaOn) in new[]
+        {
+            ("kannji", "かんじ", "かんじ"),
+            ("konnnichiha", "こんにちは", "こんにちは"),
+            ("tannni", "たんに", "たんに"),
+            ("honn", "ほん", "ほん"),
+            ("kaxnji", "かんじ", "かんじ"),
+            ("kanji", "かんじ", "かnじ"),
+            ("hon", "ほん", "ほn"),
+            ("sensei", "せんせい", "せnせい"),
+        })
+        {
+            Assert.Equal(kanaOff, Kana(off, keys), "OFF: " + keys);
+            Assert.Equal(kanaOn, Kana(on, keys), "ON: " + keys);
+        }
+    }
 }

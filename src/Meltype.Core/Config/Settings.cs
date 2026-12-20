@@ -263,6 +263,10 @@ public sealed class Settings
      Description("変更は再起動後に反映します。")]
     public RomajiTable RomajiTable { get; set; } = RomajiTable.Standard;
 
+    [Category("入力方式"), DisplayName("ん は nn でだけ打つ"),
+     Description("ON にすると、ん を nn (か xn) でしか打てなくなります。n の次が子音でも ん にならず (kanji は かnじ、かんじ は kannji)、語末の n も ん になりません (hon は ほn、ほん は honn)。OFF なら Microsoft IME と同じく、n + 子音と語末の n も ん になります。変更は再起動後に反映します。")]
+    public bool RequireDoubleN { get; set; }
+
     [Category("入力方式"), DisplayName("かな配列"), Platforms(Platform.Windows),
      Description("Meltype キーボードのみ。")]
     public KanaLayout KanaLayout { get; set; } = KanaLayout.Jis;

@@ -97,6 +97,7 @@ bash mac/settings-sync.sh pull   # 持ってくる先の PC で
 - 学習データ (`conversions.json`・`languages.json`・`phrases.txt` など) は打った内容の履歴なので運びません。`state.json`・`keycount.json` は PC ごとの状態なので運びません
 - Mac では、設定・ユーザー辞書・`dictionaries/` の `.plist` (macOS の「ユーザ辞書」) はすぐ使われます。`dictionaries/` のほかの辞書・ローマ字の表は、Meltype を起動し直すと使われます (変わったときは `pull` が案内します)
 - Windows では、設定は数秒で使われます。ユーザー辞書・定型文・`dictionaries/` の辞書 (`.plist` も) は、Meltype を起動し直すと使われます
+- ん を `nn` (か `xn`) でしか打てなくするには、`config.json` に `"RequireDoubleN": true` と書きます (`kanji` は かnじ、かんじ は `kannji`。語末の `n` も ん にしません)。書かない・`false` なら今までどおりです。変更は Meltype を起動し直すと反映されます
 
 ## 動作の確認とログ
 

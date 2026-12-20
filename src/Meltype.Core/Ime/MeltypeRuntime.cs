@@ -65,7 +65,7 @@ public sealed class MeltypeRuntime : IDisposable
         }, _time);
         // ログの設定を、入力の前に入れる
         _ = Settings.Current;
-        Detector = CompositionDetector.CreateDefault(_userDirectory, Settings.Current.RomajiTable);
+        Detector = CompositionDetector.CreateDefault(_userDirectory, Settings.Current.RomajiTable, Settings.Current.RequireDoubleN);
         Learning = new LearningData(dataDirectory, saves);
         _shared = new CompositionServices
         {
